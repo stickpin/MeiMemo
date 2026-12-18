@@ -83,9 +83,11 @@ struct SettingsView: View {
 }
 
 extension View {
-    /// Every Settings tab has the same size, so the window doesn't jump between tabs.
+    /// Each Settings tab is as tall as its content, so nothing scrolls.
     func settingsPage() -> some View {
-        frame(width: 540, height: 480, alignment: .top)
+        frame(width: 540)
+            .fixedSize(horizontal: false, vertical: true)
+            .scrollDisabled(true)
     }
 }
 
@@ -177,7 +179,7 @@ struct TagsSettings: View {
                         save()
                     }
                 }
-                .frame(minHeight: 200)
+                .frame(height: CGFloat(max(tags.count, 1)) * 32 + 20)
                 HStack {
                     Button {
                         let color = Tag.palette.first { c in !tags.contains { $0.color == c } } ?? Tag.palette[0]

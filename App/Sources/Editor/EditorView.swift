@@ -144,6 +144,7 @@ final class EditorContainer: NSView {
 
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
+        ThinScroller.install(in: scrollView)
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = true

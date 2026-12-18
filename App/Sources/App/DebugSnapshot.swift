@@ -29,6 +29,12 @@ enum DebugSnapshot {
             }
             try? await Task.sleep(for: .seconds(1)); if let w = NSApp.windows.first(where: { $0.title == "MeiMemo" }) { print("TEST frame \(NSStringFromRect(w.frame)) screen=\(w.screen?.localizedName ?? "-")") }
         }
+        if defaults.bool(forKey: "testScrollers"), let w = NSApp.windows.first(where: { $0.title == "MeiMemo" }) {
+            func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+            for sv in all(w.contentView!).compactMap({ $0 as? NSScrollView }) {
+                print("TEST scroller \(type(of: sv.verticalScroller.map { $0 } as Any)) width=\(sv.verticalScroller?.frame.width ?? 0) style=\(sv.scrollerStyle.rawValue)")
+            }
+        }
         if defaults.bool(forKey: "testSettingsSizes") {
             if let appMenu = NSApp.mainMenu?.items.first?.submenu,
                let index = appMenu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {
@@ -38,7 +44,11 @@ enum DebugSnapshot {
                 UserDefaults.standard.set(tab, forKey: "settingsTab")
                 try? await Task.sleep(for: .seconds(1))
                 if let w = NSApp.windows.first(where: { $0.isVisible && $0.title != "MeiMemo" && !$0.title.isEmpty }) {
-                    print("TEST settings \(tab): \(Int(w.frame.width))x\(Int(w.frame.height))")
+                    func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+                    let scrolls = all(w.contentView!).compactMap { $0 as? NSScrollView }.map { sv in
+                        "\(Int(sv.documentView?.frame.height ?? 0))/\(Int(sv.contentView.bounds.height))"
+                    }
+                    print("TEST settings \(tab): \(Int(w.frame.width))x\(Int(w.frame.height)) scroll content/visible: \(scrolls)")
                     if let view = w.contentView?.superview, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                         view.cacheDisplay(in: view.bounds, to: rep)
                         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-\(tab).png"))

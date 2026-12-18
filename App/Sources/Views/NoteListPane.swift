@@ -79,6 +79,7 @@ struct NoteList: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.bottom, 8)
+                .background(ThinScrollerInstaller())
             }
             .onChange(of: model.current?.id) { _, id in
                 guard let id else { return }
