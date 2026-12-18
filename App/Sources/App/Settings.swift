@@ -254,19 +254,19 @@ struct SecuritySettings: View {
                         Text("Your notes are encrypted with a password.")
                     }
                     Section("Change or turn off the password") {
-                        SecureField("Current password:", text: $current)
-                        SecureField("New password:", text: $new)
-                        SecureField("Repeat new password:", text: $confirm)
+                        LabeledContent("Current password:") { PasswordField(placeholder: "Current password", text: $current).frame(width: 240) }
+                        LabeledContent("New password:") { PasswordField(placeholder: "New password", text: $new).frame(width: 240) }
+                        LabeledContent("Repeat new password:") { PasswordField(placeholder: "Repeat", text: $confirm).frame(width: 240) }
                         HStack {
                             Button("Change Password") {
-                                run { try model.setPassword(new, current: current) }
+                                run(needsCurrent: true, needsNew: true) { try model.setPassword(new, current: current) }
                             }
-                            .disabled(current.isEmpty || new.isEmpty || new != confirm || busy)
+                            .disabled(busy)
                             Spacer()
                             Button("Turn Off Password…", role: .destructive) {
-                                run { try model.removePassword(current) }
+                                run(needsCurrent: true, needsNew: false) { try model.removePassword(current) }
                             }
-                            .disabled(current.isEmpty || busy)
+                            .disabled(busy)
                         }
                     }
                 } else {
@@ -274,14 +274,15 @@ struct SecuritySettings: View {
                         Text("With a password, the notes database on this Mac and the notes in iCloud are encrypted (AES-256). MeiMemo asks for it when it starts and after it locks. Unlocking with Touch ID can be turned on afterwards.")
                             .font(.callout).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        SecureField("Password:", text: $new)
-                        SecureField("Repeat password:", text: $confirm)
+                        LabeledContent("Password:") { PasswordField(placeholder: "Password", text: $new).frame(width: 240) }
+                        LabeledContent("Repeat password:") { PasswordField(placeholder: "Repeat", text: $confirm, onSubmit: setFirst).frame(width: 240) }
                         Text("If you forget the password, the notes cannot be recovered.")
                             .font(.caption).foregroundStyle(.secondary)
                         Button("Set Password") {
-                            run { try model.setPassword(new, current: nil) }
+                            setFirst()
                         }
-                        .disabled(new.isEmpty || new != confirm || busy)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(busy)
                     } header: {
                         Text("Protect your notes with a password")
                     }
@@ -294,18 +295,34 @@ struct SecuritySettings: View {
         }
     }
 
-    private func run(_ action: () throws -> Void) {
-        busy = true
-        defer { busy = false }
-        do {
-            try action()
-            message = "Done."
-            isError = false
-            current = ""; new = ""; confirm = ""
-        } catch {
-            message = error.localizedDescription
-            isError = true
+    private func setFirst() {
+        run(needsCurrent: false, needsNew: true) { try model.setPassword(new, current: nil) }
+    }
+
+    /// Checks the fields (after every field has passed on its text), then runs the action.
+    private func run(needsCurrent: Bool, needsNew: Bool, _ action: @escaping @MainActor () throws -> Void) {
+        commitFieldsThen {
+            if needsCurrent, current.isEmpty { return fail("Enter the current password.") }
+            if needsNew {
+                if new.isEmpty { return fail("Enter a password.") }
+                if new != confirm { return fail("The two passwords are not the same.") }
+            }
+            busy = true
+            defer { busy = false }
+            do {
+                try action()
+                message = "Done."
+                isError = false
+                current = ""; new = ""; confirm = ""
+            } catch {
+                fail(error.localizedDescription)
+            }
         }
+    }
+
+    private func fail(_ text: String) {
+        message = text
+        isError = true
     }
 }
 
@@ -348,8 +365,8 @@ struct SyncSettings: View {
                              + (model.lock.hasPassword ? "It replaces this Mac's password." : "This Mac's notes stay without a password unless you set one."))
                             .font(.callout).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        SecureField("Password:", text: $password)
-                        Button("Join") {
+                        LabeledContent("Password:") { PasswordField(placeholder: "Password from your other Mac", text: $password).frame(width: 240) }
+                        Button("Join") { commitFieldsThen {
                             do {
                                 try model.joinProtectedSync(password: password)
                                 password = ""
@@ -357,8 +374,7 @@ struct SyncSettings: View {
                             } catch {
                                 self.error = error.localizedDescription
                             }
-                        }
-                        .disabled(password.isEmpty)
+                        } }
                         if let error { Text(error).foregroundStyle(.red) }
                     }
                 }

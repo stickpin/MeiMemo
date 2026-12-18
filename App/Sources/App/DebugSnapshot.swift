@@ -23,6 +23,9 @@ enum DebugSnapshot {
         } catch {
             print("TEST ERROR: \(error.localizedDescription)")
         }
+        if let pw = defaults.string(forKey: "testSettingsPassword") {
+            await typePasswordInSettings(pw, model: model)
+        }
         model.sync.run(model)
         print("TEST locked=\(model.isLocked) hasPassword=\(model.lock.hasPassword) notes=\(model.items.count) sync=\(model.sync.statusText)")
         if let search = defaults.string(forKey: "demoSearch") {
@@ -41,6 +44,42 @@ enum DebugSnapshot {
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
         if defaults.bool(forKey: "snapshotQuit") { NSApp.terminate(nil) }
+    }
+
+    /// Opens Settings › Password, types into the password fields like a keyboard would, and
+    /// clicks Set Password.
+    static func typePasswordInSettings(_ pw: String, model: AppModel) async {
+        UserDefaults.standard.set("security", forKey: "settingsTab")
+        if let appMenu = NSApp.mainMenu?.items.first?.submenu,
+           let index = appMenu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {
+            appMenu.performActionForItem(at: index)
+        }
+        try? await Task.sleep(for: .seconds(1.5))
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "Password" }) else {
+            print("TEST no Settings window: \(NSApp.windows.map(\.title))"); return
+        }
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        let views = all(window.contentView!)
+        let fields = views.compactMap { $0 as? NSSecureTextField }
+        print("TEST password fields: \(fields.count)")
+        for field in fields {
+            window.makeFirstResponder(field)
+            (window.fieldEditor(true, for: field) as? NSTextView)?.insertText(pw, replacementRange: NSRange(location: NSNotFound, length: 0))
+            try? await Task.sleep(for: .seconds(0.2))
+        }
+        try? await Task.sleep(for: .seconds(0.3))
+        // Return in the window presses the default button (Set Password).
+        window.makeFirstResponder(fields.last)
+        if let editor = window.fieldEditor(false, for: fields.last) as? NSTextView { editor.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
+        try? await Task.sleep(for: .seconds(0.5))
+        let buttons = views.compactMap { $0 as? NSButton }.map(\.title).filter { !$0.isEmpty }
+        print("TEST buttons: \(buttons)")
+        if !model.lock.hasPassword, let button = views.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Set Password" }) {
+            print("TEST clicking Set Password, enabled=\(button.isEnabled)")
+            button.performClick(nil)
+            try? await Task.sleep(for: .seconds(2))
+        }
+        print("TEST after Settings: hasPassword=\(model.lock.hasPassword)")
     }
 }
 #endif

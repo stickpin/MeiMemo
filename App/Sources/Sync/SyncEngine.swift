@@ -31,6 +31,10 @@ final class SyncEngine {
     /// iCloud Drive/MeiMemo (or `-syncFolder` for tests).
     static var folder: URL {
         if let custom = UserDefaults.standard.string(forKey: "syncFolder") { return URL(fileURLWithPath: custom) }
+        // A test database never syncs with the real iCloud folder.
+        if UserDefaults.standard.string(forKey: "databasePath") != nil {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("MeiMemo-test-sync", isDirectory: true)
+        }
         return iCloudDrive.appendingPathComponent("MeiMemo", isDirectory: true)
     }
     static var iCloudDrive: URL {

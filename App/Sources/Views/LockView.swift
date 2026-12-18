@@ -6,7 +6,6 @@ struct LockView: View {
     @State private var password = ""
     @State private var error: String?
     @State private var working = false
-    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 16) {
@@ -17,14 +16,11 @@ struct LockView: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color(Theme.primaryText))
             HStack(spacing: 8) {
-                SecureField("Password", text: $password)
-                    .textFieldStyle(.roundedBorder)
+                PasswordField(placeholder: "Password", text: $password, onSubmit: unlock, focusOnAppear: true)
                     .frame(width: 240)
-                    .focused($focused)
-                    .onSubmit(unlock)
-                Button("Unlock", action: unlock)
+                Button("Unlock") { commitFieldsThen(unlock) }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(password.isEmpty || working)
+                    .disabled(working)
             }
             if model.lock.touchIDEnabled, LockController.biometryAvailable {
                 Button {
@@ -41,7 +37,6 @@ struct LockView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(Theme.editorBackground))
         .onAppear {
-            focused = true
             if model.lock.touchIDEnabled, LockController.biometryAvailable {
                 Task { await model.unlockWithTouchID() }
             }
@@ -49,7 +44,7 @@ struct LockView: View {
     }
 
     private func unlock() {
-        guard !password.isEmpty else { return }
+        guard !password.isEmpty else { error = "Enter your password."; return }
         working = true
         defer { working = false }
         do {
