@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+(in progress)
+
 ## 1.0
 
 The first version.
