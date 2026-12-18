@@ -35,6 +35,9 @@ enum DebugSnapshot {
                 print("TEST scroller \(type(of: sv.verticalScroller.map { $0 } as Any)) width=\(sv.verticalScroller?.frame.width ?? 0) style=\(sv.scrollerStyle.rawValue)")
             }
         }
+        if let pw = defaults.string(forKey: "testSettingsLock") {
+            await settingsTabsAcrossLock(password: pw, model: model, path: path)
+        }
         if defaults.bool(forKey: "testSettingsSizes") {
             if let appMenu = NSApp.mainMenu?.items.first?.submenu,
                let index = appMenu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {
@@ -81,6 +84,32 @@ enum DebugSnapshot {
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
         if defaults.bool(forKey: "snapshotQuit") { NSApp.terminate(nil) }
+    }
+
+    /// Prints the Settings tabs before locking, while locked and after unlocking.
+    static func settingsTabsAcrossLock(password: String, model: AppModel, path: String) async {
+        func show(_ step: String) async {
+            if let menu = NSApp.mainMenu?.items.first?.submenu,
+               let index = menu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {
+                menu.performActionForItem(at: index)
+            }
+            try? await Task.sleep(for: .seconds(1))
+            guard let w = NSApp.windows.first(where: { $0.isVisible && $0.toolbar?.items.isEmpty == false && $0.title != "MeiMemo" }) else {
+                print("TEST tabs \(step): no Settings window"); return
+            }
+            let tabs = (w.toolbar?.items ?? []).map { "\($0.label.isEmpty ? "(empty)" : $0.label):\($0.image == nil ? "no icon" : "icon")" }
+            print("TEST tabs \(step): \(tabs)")
+            if let view = w.contentView?.superview, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-\(step).png"))
+            }
+        }
+        await show("before")
+        model.lockNow()
+        try? await Task.sleep(for: .seconds(0.5))
+        await show("locked")
+        do { try model.unlock(password: password) } catch { print("TEST ERROR: \(error)") }
+        await show("unlocked")
     }
 
     /// Opens Settings › Password, types into the password fields like a keyboard would, and

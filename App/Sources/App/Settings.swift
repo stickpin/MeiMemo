@@ -66,11 +66,13 @@ struct SettingsView: View {
                 .settingsPage()
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag("general")
-            TagsSettings(model: model)
+            // The stacks keep the tab's root view the same when the notes lock: if the root itself
+            // is swapped, SwiftUI drops the tab's icon and name.
+            VStack(spacing: 0) { TagsSettings(model: model) }
                 .settingsPage()
                 .tabItem { Label("Tags", systemImage: "tag") }
                 .tag("tags")
-            SecuritySettings(model: model)
+            VStack(spacing: 0) { SecuritySettings(model: model) }
                 .settingsPage()
                 .tabItem { Label("Password", systemImage: "lock") }
                 .tag("security")
