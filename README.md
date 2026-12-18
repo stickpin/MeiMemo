@@ -113,7 +113,7 @@ same 52 px stroke and blue → red gradient as the other apps. `Design/AppIcon.s
 | Esc in search | Clear the search |
 | ⌘G / ⇧⌘G | Next / previous match |
 | ⌘P | Pin / unpin |
-| ⌘⌫ | Delete the note, after asking (while typing in the editor it keeps its usual meaning: delete to the start of the line) |
+| ⌘⌫ | Delete the note, after asking |
 | ⌃⌘A | Archive / move out of the archive |
 | ⌘1 / ⌘2 / ⌘3 | All / Pinned / Archive |
 | ⌘= / ⌘- / ⌘0 | Bigger / smaller / default font size |

@@ -28,6 +28,7 @@ struct MainView: View {
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 760, minHeight: 420)
         .background(Color(Theme.editorBackground))
+        .background(WindowFrameKeeper())
         #if DEBUG
         .task { await DebugSnapshot.runIfRequested(model: model) }
         #endif

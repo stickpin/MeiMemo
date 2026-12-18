@@ -11,6 +11,7 @@ struct MeiMemoApp: App {
         #if DEBUG
         SelfTest.runIfRequested()
         #endif
+        WindowFrameKeeper.prepare()
         _model = State(initialValue: AppModel())
     }
 
@@ -81,14 +82,7 @@ struct MeiMemoApp: App {
                 Button("No Tag") { model.setTag(nil) }
             }
             .disabled(model.current == nil)
-            Button("Delete…") {
-                // While typing in the editor, ⌘⌫ keeps its text meaning (delete to the start of the line).
-                if model.editor.isFocused {
-                    model.editor.textView?.doCommand(by: #selector(NSResponder.deleteToBeginningOfLine(_:)))
-                } else {
-                    model.delete()
-                }
-            }
+            Button("Delete…") { model.delete() }
             .keyboardShortcut(.delete)
             .disabled(model.current == nil)
             Divider()

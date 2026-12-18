@@ -23,6 +23,12 @@ enum DebugSnapshot {
         } catch {
             print("TEST ERROR: \(error.localizedDescription)")
         }
+        if defaults.bool(forKey: "testMenuKeys") {
+            for item in NSApp.mainMenu?.items.flatMap({ $0.submenu?.items ?? [] }) ?? [] where item.title.hasPrefix("Delete") || item.title.contains("Archive") {
+                print("TEST menu \(item.title) key=\(item.keyEquivalent.unicodeScalars.map { String($0.value, radix: 16) }) mods=\(item.keyEquivalentModifierMask.rawValue)")
+            }
+            try? await Task.sleep(for: .seconds(1)); if let w = NSApp.windows.first(where: { $0.title == "MeiMemo" }) { print("TEST frame \(NSStringFromRect(w.frame)) screen=\(w.screen?.localizedName ?? "-")") }
+        }
         if defaults.bool(forKey: "testSettingsSizes") {
             if let appMenu = NSApp.mainMenu?.items.first?.submenu,
                let index = appMenu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {
