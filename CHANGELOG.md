@@ -5,7 +5,8 @@
 - **⌘⌫ deletes the note** (it asks first), also while you type in the editor. Archive moved to **⌃⌘A**, like in Mail.
 - **The window comes back where you left it:** same screen, position and size. If that screen is gone, it opens centred on the main screen.
 - **Deletion markers are cleaned up:** a deleted note leaves a tiny marker in iCloud so your other Macs delete it too. Markers are now removed after 30 days; choose 7, 14, 30, 60, 90 or 180 days or Never in Settings › Sync.
-- **Settings keeps one size** on every tab instead of resizing the window.
+- **Settings:** every tab fits its content, with no scrolling.
+- **Slim scroll bars** in the editor and the note list.
 - **Fixed:** when an older version of a note arrived from another Mac while this Mac had a newer one, the newer one could stay unsynced until the next edit.
 
 ## 1.0
