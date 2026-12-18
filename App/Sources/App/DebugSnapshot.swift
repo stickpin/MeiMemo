@@ -71,7 +71,11 @@ enum DebugSnapshot {
         }
         try? await Task.sleep(for: .seconds(1.2))
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
-              let view = window.contentView?.superview else { return }
+              let view = window.contentView?.superview else {
+            print("TEST no visible window: \(NSApp.windows.map { "\($0.title) visible=\($0.isVisible)" })")
+            if defaults.bool(forKey: "snapshotQuit") { NSApp.terminate(nil) }
+            return
+        }
         view.layoutSubtreeIfNeeded()
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)

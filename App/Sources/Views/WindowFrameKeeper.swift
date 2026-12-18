@@ -16,8 +16,8 @@ struct WindowFrameKeeper: NSViewRepresentable {
     /// Call before the window exists.
     static func prepare() {
         let defaults = UserDefaults.standard
-        guard !testRun, let old = defaults.string(forKey: swiftUIKey) else { return }
-        if defaults.string(forKey: key) == nil, let rect = untiledFrame(in: old) {
+        guard let old = defaults.string(forKey: swiftUIKey) else { return }
+        if !testRun, defaults.string(forKey: key) == nil, let rect = untiledFrame(in: old) {
             defaults.set(NSStringFromRect(rect), forKey: key)
         }
         defaults.removeObject(forKey: swiftUIKey)
@@ -45,15 +45,12 @@ struct WindowFrameKeeper: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window, observers.isEmpty else { return }
-            window.isRestorable = false
             let saved = UserDefaults.standard.string(forKey: WindowFrameKeeper.key).map(NSRectFromString)
             // SwiftUI sizes the window as it appears; put it back after that, then once more in
             // case SwiftUI moved it again.
             for delay in [0.0, 0.3] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak window] in
                     guard let self, let window else { return }
-                    // Stop SwiftUI's own saving, which test runs would share with the real window.
-                    window.setFrameAutosaveName("")
                     if let saved { Self.place(window, at: saved) }
                     self.restored = true
                 }
