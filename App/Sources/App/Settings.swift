@@ -63,19 +63,29 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $tab) {
             GeneralSettings()
+                .settingsPage()
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag("general")
             TagsSettings(model: model)
+                .settingsPage()
                 .tabItem { Label("Tags", systemImage: "tag") }
                 .tag("tags")
             SecuritySettings(model: model)
+                .settingsPage()
                 .tabItem { Label("Password", systemImage: "lock") }
                 .tag("security")
             SyncSettings(model: model)
+                .settingsPage()
                 .tabItem { Label("Sync", systemImage: "icloud") }
                 .tag("sync")
         }
-        .frame(width: 520)
+    }
+}
+
+extension View {
+    /// Every Settings tab has the same size, so the window doesn't jump between tabs.
+    func settingsPage() -> some View {
+        frame(width: 540, height: 480, alignment: .top)
     }
 }
 
@@ -120,7 +130,7 @@ struct GeneralSettings: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(Theme.editorBackground), in: RoundedRectangle(cornerRadius: 6))
         }
-        .padding(20)
+        .formStyle(.grouped)
     }
 }
 
@@ -331,6 +341,7 @@ struct SecuritySettings: View {
 struct SyncSettings: View {
     let model: AppModel
     @AppStorage(SyncEngine.enabledKey) private var enabled = false
+    @AppStorage(SyncEngine.markerDaysKey) private var markerDays = 30
     @State private var password = ""
     @State private var error: String?
 
@@ -351,6 +362,14 @@ struct SyncSettings: View {
             if enabled {
                 Section {
                     LabeledContent("Status:") { Text(statusDetail) }
+                    Picker("Remove deletion markers after:", selection: $markerDays) {
+                        ForEach(SyncEngine.markerDayChoices, id: \.self) { days in
+                            Text(days == 0 ? "Never" : "\(days) days").tag(days)
+                        }
+                    }
+                    Text("A deleted note leaves a tiny marker in iCloud so your other Macs delete it too. A Mac that hasn't synced for longer than this could bring the note back.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Button("Sync Now") { model.sync.run(model) }
                             .disabled(model.isLocked)

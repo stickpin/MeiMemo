@@ -23,6 +23,23 @@ enum DebugSnapshot {
         } catch {
             print("TEST ERROR: \(error.localizedDescription)")
         }
+        if defaults.bool(forKey: "testSettingsSizes") {
+            if let appMenu = NSApp.mainMenu?.items.first?.submenu,
+               let index = appMenu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {
+                appMenu.performActionForItem(at: index)
+            }
+            for tab in ["general", "tags", "security", "sync", "general"] {
+                UserDefaults.standard.set(tab, forKey: "settingsTab")
+                try? await Task.sleep(for: .seconds(1))
+                if let w = NSApp.windows.first(where: { $0.isVisible && $0.title != "MeiMemo" && !$0.title.isEmpty }) {
+                    print("TEST settings \(tab): \(Int(w.frame.width))x\(Int(w.frame.height))")
+                    if let view = w.contentView?.superview, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-\(tab).png"))
+                    }
+                }
+            }
+        }
         if let pw = defaults.string(forKey: "testSettingsPassword") {
             await typePasswordInSettings(pw, model: model)
         }

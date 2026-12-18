@@ -94,7 +94,9 @@ same 52 px stroke and blue → red gradient as the other apps. `Design/AppIcon.s
   (deletions too), and each Mac merges note by note: the most recent change wins. With a password
   the files are AES-GCM encrypted with the same key, and `vault.json` there lets another Mac join
   with the password; a password change on one Mac reaches the others. (CloudKit would need an Apple
-  developer signature; MeiMemo is signed ad hoc.)
+  developer signature; MeiMemo is signed ad hoc.) Deletion markers are removed after 30 days by
+  default (7–180 days or Never, Settings › Sync); a Mac that has not synced for longer could bring
+  such a note back.
 - **Appearance:** System, Light or Dark (Settings). Dark uses Sublime's Mariana colours.
 - **Import:** File › Import Text Files… (⇧⌘I) takes .txt / .md files or whole folders, keeping
   each file's dates.
@@ -111,8 +113,8 @@ same 52 px stroke and blue → red gradient as the other apps. `Design/AppIcon.s
 | Esc in search | Clear the search |
 | ⌘G / ⇧⌘G | Next / previous match |
 | ⌘P | Pin / unpin |
-| ⌘⌫ | Archive (while typing in the editor it keeps its usual meaning: delete to the start of the line) |
-| ⌥⌘⌫ | Delete the note (asks first) |
+| ⌘⌫ | Delete the note, after asking (while typing in the editor it keeps its usual meaning: delete to the start of the line) |
+| ⌃⌘A | Archive / move out of the archive |
 | ⌘1 / ⌘2 / ⌘3 | All / Pinned / Archive |
 | ⌘= / ⌘- / ⌘0 | Bigger / smaller / default font size |
 | ⌃⌘L | Lock |

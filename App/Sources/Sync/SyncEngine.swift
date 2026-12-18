@@ -158,6 +158,8 @@ final class SyncEngine {
                                                  options: [.skipsHiddenFiles])) ?? []
         var remoteIDs = Set<String>()
         var rewrite = Set<String>()
+        var expiredFiles: [URL] = []
+        let cutoff = Self.markerCutoff
         for file in files where file.pathExtension == "mmnote" {
             let id = file.deletingPathExtension().lastPathComponent
             remoteIDs.insert(id)
@@ -182,16 +184,18 @@ final class SyncEngine {
                 }
                 changed = true
             }
-            let synced = max(record.changedAt, localChange ?? 0)
-            try db.recordSynced(id: id, changedAt: Self.date(synced), fileDate: fileDate)
-            states[id] = DatabaseManager.SyncEntry(changedAt: Self.date(synced), fileDate: fileDate)
+            // Remember what the file holds; a newer local version is written below.
+            try db.recordSynced(id: id, changedAt: Self.date(record.changedAt), fileDate: fileDate)
+            states[id] = DatabaseManager.SyncEntry(changedAt: Self.date(record.changedAt), fileDate: fileDate)
+            if record.deleted, let cutoff, record.changedAt < Self.ms(cutoff) { expiredFiles.append(file) }
         }
 
         // Push: local changes the folder does not have yet.
         for (id, change) in try db.localChanges() {
             let changeMS = Self.ms(change.changedAt)
-            if let state = states[id], Self.ms(state.changedAt) >= changeMS, remoteIDs.contains(id),
-               !rewrite.contains(id) { continue }
+            if let state = states[id], Self.ms(state.changedAt) >= changeMS, !rewrite.contains(id),
+               remoteIDs.contains(id) || change.deleted { continue }   // a marker another Mac already removed stays removed
+            if change.deleted, let cutoff, change.changedAt < cutoff { continue }
             var record = Record(id: id, deleted: change.deleted, changedAt: changeMS)
             if !change.deleted {
                 guard let note = try db.noteForSync(id: id) else { continue }
@@ -222,7 +226,7 @@ final class SyncEngine {
                 try db.saveTags(record.tags, changedAt: Self.date(record.changedAt))
                 changed = true
             }
-            tagsSynced = max(record.changedAt, localTagsChange)
+            tagsSynced = record.changedAt
             try db.recordSynced(id: "tags", changedAt: Self.date(tagsSynced), fileDate: tagsFileDate)
         }
         if localTagsChange > tagsSynced || tagsFileDate == nil || rewriteTags {
@@ -231,7 +235,21 @@ final class SyncEngine {
             let fileDate = (try? Self.tagsURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             try db.recordSynced(id: "tags", changedAt: Self.date(localTagsChange), fileDate: fileDate)
         }
+        // Deletion markers older than the setting: gone from iCloud and from this Mac.
+        for file in expiredFiles { try? fm.removeItem(at: file) }
+        if let cutoff { try db.purgeTombstones(before: cutoff) }
         return changed
+    }
+
+    // MARK: Deletion markers
+
+    static let markerDaysKey = "deletionMarkerDays"
+    static let markerDayChoices = [7, 14, 30, 60, 90, 180, 0]   // 0 = never
+
+    /// Markers of deletions before this date are removed; nil = keep them.
+    static var markerCutoff: Date? {
+        let days = UserDefaults.standard.object(forKey: markerDaysKey) as? Int ?? 30
+        return days > 0 ? Date().addingTimeInterval(-Double(days) * 86_400) : nil
     }
 
     // MARK: File encoding

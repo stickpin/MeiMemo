@@ -70,16 +70,9 @@ struct MeiMemoApp: App {
             Button(model.current?.isPinned == true ? "Unpin" : "Pin") { model.togglePin() }
                 .keyboardShortcut("p")
                 .disabled(model.current == nil)
-            Button(model.current?.isArchived == true ? "Move Out of Archive" : "Archive") {
-                // In the editor ⌘⌫ keeps its usual meaning (delete to the start of the line).
-                if model.editor.isFocused {
-                    model.editor.textView?.doCommand(by: #selector(NSResponder.deleteToBeginningOfLine(_:)))
-                } else {
-                    model.toggleArchive()
-                }
-            }
-            .keyboardShortcut(.delete)
-            .disabled(model.current == nil)
+            Button(model.current?.isArchived == true ? "Move Out of Archive" : "Archive") { model.toggleArchive() }
+                .keyboardShortcut("a", modifiers: [.command, .control])
+                .disabled(model.current == nil)
             Menu("Tag") {
                 ForEach(model.tags) { tag in
                     Button(tag.name) { model.setTag(tag) }
@@ -88,9 +81,16 @@ struct MeiMemoApp: App {
                 Button("No Tag") { model.setTag(nil) }
             }
             .disabled(model.current == nil)
-            Button("Delete…") { model.delete() }
-                .keyboardShortcut(.delete, modifiers: [.command, .option])
-                .disabled(model.current == nil)
+            Button("Delete…") {
+                // While typing in the editor, ⌘⌫ keeps its text meaning (delete to the start of the line).
+                if model.editor.isFocused {
+                    model.editor.textView?.doCommand(by: #selector(NSResponder.deleteToBeginningOfLine(_:)))
+                } else {
+                    model.delete()
+                }
+            }
+            .keyboardShortcut(.delete)
+            .disabled(model.current == nil)
             Divider()
             Button("All Notes") { model.section = .all }.keyboardShortcut("1")
             Button("Pinned") { model.section = .pinned }.keyboardShortcut("2")

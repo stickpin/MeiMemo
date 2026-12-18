@@ -354,6 +354,14 @@ final class DatabaseManager: Sendable {
         }
     }
 
+    /// Forgets deletions made before `date` (their markers are removed from iCloud too).
+    func purgeTombstones(before date: Date) throws {
+        try dbQueue.write { db in
+            try db.execute(sql: "DELETE FROM sync_state WHERE id IN (SELECT id FROM tombstone WHERE deletedAt < ?)", arguments: [date])
+            try db.execute(sql: "DELETE FROM tombstone WHERE deletedAt < ?", arguments: [date])
+        }
+    }
+
     func noteForSync(id: String) throws -> Note? {
         try UUID(uuidString: id).flatMap { try note(id: $0) }
     }

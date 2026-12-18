@@ -69,6 +69,7 @@ final class AppModel {
 
     private func openDatabase(key: Data?) throws {
         db = try DatabaseManager(url: DatabaseManager.defaultURL(), key: key)
+        if let cutoff = SyncEngine.markerCutoff { try? db?.purgeTombstones(before: cutoff) }
         reloadTags()
         reload(keepSelectionVisible: false)
         if let first = items.first { open(first.id) }
@@ -424,7 +425,7 @@ final class AppModel {
         let alert = NSAlert()
         alert.messageText = "Delete “\(note.title)”?"
         alert.informativeText = "The note is deleted for good" + (sync.isEnabled ? ", also on your other Macs." : ".")
-            + " To keep it out of the way instead, archive it (⌘⌫)."
+            + " To keep it out of the way instead, archive it (⌃⌘A)."
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
         alert.buttons[0].hasDestructiveAction = true
