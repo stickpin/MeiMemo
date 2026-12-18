@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: Touch ID didn't unlock** after an update. The key for Touch ID is now kept by the Mac's Secure Enclave instead of the keychain, so updates no longer break it and macOS no longer asks for keychain access. After updating, unlock once with the password; Touch ID works again from then on.
+
 ## 1.0.1
 
 - **⌘⌫ deletes the note** (it asks first), also while you type in the editor. Archive moved to **⌃⌘A**, like in Mail.

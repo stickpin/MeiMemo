@@ -1,5 +1,6 @@
 import CommonCrypto
 import CryptoKit
+import LocalAuthentication
 import Foundation
 import Security
 
@@ -92,33 +93,82 @@ struct Vault: Codable, Equatable, Sendable {
 /// - `sync`: on a Mac without a password whose iCloud copy has one, so it can keep syncing.
 /// (A keychain item that macOS itself guards with Touch ID needs an Apple developer signature;
 /// MeiMemo is signed ad hoc like the other Mei apps.)
+/// The notes key kept on this Mac, for Touch ID and for sync without a password.
+///
+/// The key is encrypted for a Secure Enclave key of its own, which never leaves this Mac; the
+/// Touch ID one only works after a fingerprint. The files are useless anywhere else. This
+/// doesn't use the keychain: an app signed without a developer certificate counts as a new app
+/// after every update, and macOS then refused (or asked again for) the keychain item.
+/// Adding or removing a fingerprint makes the Touch ID file invalid; the password is needed
+/// once, and the file is made again.
 enum KeychainKey: String {
     case touchID = "notes-key"
     case sync = "sync-key"
 
-    private static let service = "app.meimemo.MeiMemo"
+    private struct Stored: Codable {
+        var enclaveKey: Data
+        var publicKey: Data
+        var sealedKey: Data
+    }
+
+    private var file: URL {
+        let folder = (try? DatabaseManager.defaultURL())?.deletingLastPathComponent() ?? FileManager.default.temporaryDirectory
+        return folder.appendingPathComponent("\(rawValue).enclave")
+    }
+
+    var exists: Bool { FileManager.default.fileExists(atPath: file.path) }
 
     func save(_ key: Data) {
         delete()
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: Self.service, kSecAttrAccount as String: rawValue,
-                                    kSecAttrLabel as String: "MeiMemo notes key",
-                                    kSecValueData as String: key]
-        SecItemAdd(query as CFDictionary, nil)
+        guard SecureEnclave.isAvailable else { return }
+        var flags: SecAccessControlCreateFlags = [.privateKeyUsage]
+        if self == .touchID { flags.insert(.biometryCurrentSet) }
+        guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, flags, nil),
+              let enclaveKey = try? SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access) else { return }
+        let oneTime = P256.KeyAgreement.PrivateKey()
+        guard let secret = try? oneTime.sharedSecretFromKeyAgreement(with: enclaveKey.publicKey),
+              let sealed = try? ChaChaPoly.seal(key, using: wrapping(secret)) else { return }
+        let stored = Stored(enclaveKey: enclaveKey.dataRepresentation, publicKey: oneTime.publicKey.rawRepresentation,
+                            sealedKey: sealed.combined)
+        guard let data = try? JSONEncoder().encode(stored) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 
-    func load() -> Data? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: Self.service, kSecAttrAccount as String: rawValue,
-                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
-        return result as? Data
+    /// The key; for Touch ID pass the context that just checked the fingerprint, so there is no
+    /// second question. A file that can no longer be opened (fingerprints changed) is removed.
+    func load(context: LAContext? = nil) -> Data? {
+        guard let data = try? Data(contentsOf: file),
+              let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
+        do {
+            let enclaveKey = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: stored.enclaveKey,
+                                                                            authenticationContext: context)
+            let publicKey = try P256.KeyAgreement.PublicKey(rawRepresentation: stored.publicKey)
+            let secret = try enclaveKey.sharedSecretFromKeyAgreement(with: publicKey)
+            return try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: stored.sealedKey), using: wrapping(secret))
+        } catch {
+            if (error as NSError).domain != LAError.errorDomain { delete() }
+            return nil
+        }
     }
 
     func delete() {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: Self.service, kSecAttrAccount as String: rawValue]
-        SecItemDelete(query as CFDictionary)
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    private func wrapping(_ secret: SharedSecret) -> SymmetricKey {
+        secret.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data("MeiMemo".utf8),
+                                       sharedInfo: Data(rawValue.utf8), outputByteCount: 32)
+    }
+
+    /// Version 1.0 kept the keys in the login keychain. Removes those items (nothing is read
+    /// from them, so macOS doesn't ask about them again).
+    static func removeOldKeychainItems() {
+        for account in ["notes-key", "sync-key"] {
+            let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                        kSecAttrService as String: "app.meimemo.MeiMemo", kSecAttrAccount as String: account]
+            SecItemDelete(query as CFDictionary)
+        }
     }
 }

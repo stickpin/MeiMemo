@@ -12,6 +12,10 @@ struct MeiMemoApp: App {
         SelfTest.runIfRequested()
         #endif
         WindowFrameKeeper.prepare()
+        if !UserDefaults.standard.bool(forKey: "keysMovedFromKeychain"), UserDefaults.standard.string(forKey: "databasePath") == nil {
+            KeychainKey.removeOldKeychainItems()
+            UserDefaults.standard.set(true, forKey: "keysMovedFromKeychain")
+        }
         _model = State(initialValue: AppModel())
     }
 

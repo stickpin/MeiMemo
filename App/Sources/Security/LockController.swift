@@ -54,7 +54,12 @@ final class LockController {
 
     // MARK: Changing state (AppModel opens and closes the database around these)
 
-    func unlocked(with key: Data) { self.key = key }
+    func unlocked(with key: Data) {
+        self.key = key
+        // After an update from 1.0, or after the fingerprints changed: Touch ID works again from
+        // this unlock on.
+        if touchIDEnabled, !KeychainKey.touchID.exists { KeychainKey.touchID.save(key) }
+    }
 
     func locked() { key = nil }
 
@@ -92,7 +97,7 @@ final class LockController {
         context.localizedFallbackTitle = "Use Password"
         guard (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
                                                  localizedReason: "unlock your notes")) == true else { return nil }
-        guard let key = KeychainKey.touchID.load(), Vault.keyID(of: key) == vault?.keyID else { return nil }
+        guard let key = KeychainKey.touchID.load(context: context), Vault.keyID(of: key) == vault?.keyID else { return nil }
         return key
     }
 

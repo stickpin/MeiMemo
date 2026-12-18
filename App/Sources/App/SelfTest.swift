@@ -4,7 +4,17 @@ import Foundation
 /// Debug builds only: `MeiMemo -selfTest YES` checks encryption, search and the sync file format
 /// on temporary files, prints the results and quits (exit code 1 on a failure).
 enum SelfTest {
+    /// `-keyTest save|load` with `-databasePath`: keeps a sync key file across builds.
+    static func keyTest() {
+        guard let mode = UserDefaults.standard.string(forKey: "keyTest") else { return }
+        let key = Data(repeating: 7, count: 32)
+        if mode == "save" { KeychainKey.sync.save(key); print("KEYTEST saved") }
+        else { print("KEYTEST load \(KeychainKey.sync.load() == key ? "OK" : "FAILED")") }
+        exit(0)
+    }
+
     static func runIfRequested() {
+        keyTest()
         guard UserDefaults.standard.bool(forKey: "selfTest") else { return }
         var failures = 0
         func check(_ ok: Bool, _ what: String) {
@@ -59,6 +69,12 @@ enum SelfTest {
             let vault = try Vault(key: key, password: "correct horse")
             check((try? vault.unwrap(password: "correct horse")) == key, "vault unwraps with the password")
             check((try? vault.unwrap(password: "wrong")) == nil, "vault refuses a wrong password")
+            KeychainKey.sync.save(key)
+            check(KeychainKey.sync.exists && KeychainKey.sync.load() == key, "Secure Enclave key file: saved and read back")
+            KeychainKey.sync.delete()
+            KeychainKey.touchID.save(key)
+            check(KeychainKey.touchID.exists, "Touch ID key file made (reading it needs a fingerprint)")
+            KeychainKey.touchID.delete()
 
             let json = Data("{\"a\":1}".utf8)
             let sealed = try SyncEngine.encode(json, key: key)
