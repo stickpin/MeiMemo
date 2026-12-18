@@ -10,7 +10,9 @@ struct MeiMemoApp: App {
     init() {
         let db: DatabaseManager
         do {
-            db = try DatabaseManager(url: DatabaseManager.defaultURL())
+            // `-databasePath <file>` on the command line opens another database (demos, testing).
+            let custom = UserDefaults.standard.string(forKey: "databasePath").map { URL(fileURLWithPath: $0) }
+            db = try DatabaseManager(url: custom ?? DatabaseManager.defaultURL())
         } catch {
             let alert = NSAlert()
             alert.messageText = "MeiMemo cannot open its notes database"

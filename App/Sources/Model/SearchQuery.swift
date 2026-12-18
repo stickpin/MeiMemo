@@ -54,7 +54,13 @@ struct SearchQuery: Sendable, Equatable {
     /// for the list row.
     func snippet(in body: String, width: Int = 90) -> String? {
         let ns = body as NSString
-        guard let first = ranges(in: body).first else { return nil }
+        let all = ranges(in: body)
+        // The title is already on the row: prefer a match further down.
+        let firstText = ns.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted)
+        let titleLine = firstText.location == NSNotFound ? nil : ns.lineRange(for: firstText)
+        guard let first = all.first(where: { r in
+            titleLine.map { NSLocationInRange(r.location, $0) == false } ?? true
+        }) ?? all.first else { return nil }
         let line = ns.lineRange(for: first)
         var lineText = ns.substring(with: line).trimmingCharacters(in: .newlines)
         var matchOffset = first.location - line.location

@@ -1,23 +1,32 @@
 import SwiftUI
+import AppKit
 
 /// Layout "A2.1": the editor on the left, the note list on the right, no sidebar.
 struct MainView: View {
     @Bindable var model: AppModel
+    @AppStorage("listWidth") private var listWidth: Double = 340
 
     var body: some View {
         VStack(spacing: 0) {
             TitleBar(model: model)
-            HSplitView {
-                EditorPane(model: model)
-                    .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
-                NoteListPane(model: model)
-                    .frame(minWidth: 260, idealWidth: 340, maxWidth: 620, maxHeight: .infinity)
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    EditorPane(model: model)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    SplitHandle(width: $listWidth, maxWidth: max(260, geo.size.width - 380))
+                    NoteListPane(model: model)
+                        .frame(width: min(max(listWidth, 260), max(260, geo.size.width - 380)))
+                        .frame(maxHeight: .infinity)
+                }
             }
             StatusBar(model: model)
         }
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 760, minHeight: 420)
         .background(Color(Theme.editorBackground))
+        #if DEBUG
+        .task { await DebugSnapshot.runIfRequested(model: model) }
+        #endif
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.clearError() } })) {
             Button("OK") { model.clearError() }
@@ -96,5 +105,31 @@ struct StatusBar: View {
         .frame(height: 22)
         .background(Color(Theme.statusBar))
         .overlay(alignment: .top) { Rectangle().fill(Color(Theme.divider)).frame(height: 1) }
+    }
+}
+
+/// The divider between editor and list; drag it to resize the list (the width is remembered).
+struct SplitHandle: View {
+    @Binding var width: Double
+    let maxWidth: Double
+    @State private var startWidth: Double?
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(Theme.divider))
+            .frame(width: 1)
+            .padding(.horizontal, 3)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+            }
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { value in
+                    let start = startWidth ?? width
+                    startWidth = start
+                    width = min(max(start - value.translation.width, 260), min(620, maxWidth))
+                }
+                .onEnded { _ in startWidth = nil })
+            .padding(.horizontal, -3)
     }
 }

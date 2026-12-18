@@ -35,7 +35,6 @@ struct NoteListPane: View {
         }
         .padding(.horizontal, 10)
         .background(Color(Theme.listBackground))
-        .overlay(alignment: .leading) { Rectangle().fill(Color(Theme.divider)).frame(width: 1) }
     }
 }
 

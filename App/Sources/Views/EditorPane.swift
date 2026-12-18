@@ -106,7 +106,7 @@ struct MatchNavigator: View {
             let count = model.matchRanges.count
             Text(count == 0 ? "No matches" : "\(model.currentMatch + 1) of \(count) \(count == 1 ? "match" : "matches")")
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(Color(count == 0 ? Theme.secondaryText : Theme.matchCurrent))
+                .foregroundStyle(Color(count == 0 ? Theme.secondaryText : Theme.matchLabel))
             Button { model.showMatch(offset: -1) } label: { Image(systemName: "chevron.up") }
                 .help("Previous match (⇧⌘G)")
             Button { model.showMatch(offset: 1) } label: { Image(systemName: "chevron.down") }

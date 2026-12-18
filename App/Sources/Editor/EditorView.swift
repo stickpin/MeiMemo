@@ -141,6 +141,10 @@ final class EditorContainer: NSView {
         scrollView.findBarPosition = .aboveContent
         scrollView.contentView.postsBoundsChangedNotifications = true
 
+        // macOS 14 no longer clips views to their bounds by default; the editor must not
+        // paint over the header above it.
+        clipsToBounds = true
+        gutter.clipsToBounds = true
         gutter.textView = textView
         addSubview(gutter)
         addSubview(scrollView)

@@ -26,6 +26,7 @@ enum Theme {
     static let caret = dynamic(dark: 0xF9AE58, light: 0x1D1D1F)
     static let matchCurrent = dynamic(dark: 0xF9AE58, light: 0xFFC93C)
     static let matchCurrentText = dynamic(dark: 0x1B1F24, light: 0x1D1D1F)
+    static let matchLabel = dynamic(dark: 0xF9AE58, light: 0xB86E00)
     static let matchOther = dynamic(dark: 0xF9AE58, light: 0xFFE08A, darkAlpha: 0.32, lightAlpha: 1)
 
     // Chrome
