@@ -5,3 +5,4 @@ DerivedData/
 *.xcworkspace/
 xcuserdata/
 App/Info.plist
+App/MeiMemo.entitlements

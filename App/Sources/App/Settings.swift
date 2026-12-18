@@ -25,6 +25,7 @@ enum SettingsKey {
     static let appearance = "appearance"
     static let fontName = "editorFontName"
     static let fontSize = "editorFontSize"
+    static let tab = "settingsTab"
 }
 
 /// Editor font defaults: Sublime Text's Menlo 10.
@@ -56,6 +57,31 @@ enum EditorFont {
 }
 
 struct SettingsView: View {
+    let model: AppModel
+    @AppStorage(SettingsKey.tab) private var tab = "general"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            GeneralSettings()
+                .tabItem { Label("General", systemImage: "gearshape") }
+                .tag("general")
+            TagsSettings(model: model)
+                .tabItem { Label("Tags", systemImage: "tag") }
+                .tag("tags")
+            SecuritySettings(model: model)
+                .tabItem { Label("Password", systemImage: "lock") }
+                .tag("security")
+            SyncSettings(model: model)
+                .tabItem { Label("Sync", systemImage: "icloud") }
+                .tag("sync")
+        }
+        .frame(width: 520)
+    }
+}
+
+// MARK: General
+
+struct GeneralSettings: View {
     @AppStorage(SettingsKey.appearance) private var appearance = AppAppearance.system
     @AppStorage(SettingsKey.fontName) private var fontName = EditorFont.defaultName
     @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
@@ -95,6 +121,259 @@ struct SettingsView: View {
                 .background(Color(Theme.editorBackground), in: RoundedRectangle(cornerRadius: 6))
         }
         .padding(20)
-        .frame(width: 460)
+    }
+}
+
+// MARK: Tags
+
+struct TagsSettings: View {
+    let model: AppModel
+    @State private var tags: [Tag] = []
+    @State private var selection: Tag.ID?
+
+    var body: some View {
+        if model.isLocked {
+            LockedNotice()
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tags group your notes. Filter by them with the chips above the list.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                List(selection: $selection) {
+                    ForEach($tags) { $tag in
+                        HStack(spacing: 10) {
+                            ColorPicker("", selection: Binding(
+                                get: { Color(Theme.color(hex: tag.color)) },
+                                set: { tag.color = Theme.hexString(NSColor($0)); save() }),
+                                        supportsOpacity: false)
+                                .labelsHidden()
+                                .frame(width: 44)
+                            TextField("Name", text: $tag.name)
+                                .textFieldStyle(.plain)
+                                .onSubmit(save)
+                            Spacer()
+                            Button {
+                                remove(tag)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Delete this tag (notes keep their text, they just lose the tag)")
+                        }
+                        .tag(tag.id)
+                    }
+                    .onMove { from, to in
+                        tags.move(fromOffsets: from, toOffset: to)
+                        save()
+                    }
+                }
+                .frame(minHeight: 200)
+                HStack {
+                    Button {
+                        let color = Tag.palette.first { c in !tags.contains { $0.color == c } } ?? Tag.palette[0]
+                        tags.append(Tag(id: Tag.newID(), name: "New Tag", color: color, sortOrder: tags.count))
+                        save()
+                        selection = tags.last?.id
+                    } label: {
+                        Label("Add Tag", systemImage: "plus")
+                    }
+                    Spacer()
+                    Text("Drag to reorder.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(20)
+            .onAppear { tags = model.tags }
+            .onDisappear(perform: save)
+            .onChange(of: tags.map(\.name)) { _, _ in save() }
+        }
+    }
+
+    private func remove(_ tag: Tag) {
+        tags.removeAll { $0.id == tag.id }
+        save()
+    }
+
+    private func save() {
+        let cleaned = tags.map { t -> Tag in
+            var t = t
+            t.name = t.name.trimmingCharacters(in: .whitespaces)
+            if t.name.isEmpty { t.name = "Untitled" }
+            return t
+        }
+        guard cleaned != model.tags else { return }
+        model.saveTags(cleaned)
+    }
+}
+
+struct LockedNotice: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.secondary)
+            Text("Unlock MeiMemo to change this.")
+        }
+        .frame(maxWidth: .infinity, minHeight: 200)
+        .padding(20)
+    }
+}
+
+// MARK: Password
+
+struct SecuritySettings: View {
+    let model: AppModel
+    @AppStorage(LockController.Defaults.touchID) private var touchID = false
+    @AppStorage(LockController.Defaults.autoLock) private var autoLock = 15
+    @AppStorage(LockController.Defaults.lockOnSleep) private var lockOnSleep = true
+    @State private var current = ""
+    @State private var new = ""
+    @State private var confirm = ""
+    @State private var message: String?
+    @State private var isError = false
+    @State private var busy = false
+
+    var body: some View {
+        if model.isLocked {
+            LockedNotice()
+        } else {
+            Form {
+                if model.lock.hasPassword {
+                    Section {
+                        Toggle("Unlock with Touch ID", isOn: Binding(get: { touchID },
+                                                                     set: { model.lock.setTouchID($0); touchID = $0 }))
+                            .disabled(!LockController.biometryAvailable)
+                        Picker("Lock after:", selection: $autoLock) {
+                            Text("1 minute idle").tag(1)
+                            Text("5 minutes idle").tag(5)
+                            Text("15 minutes idle").tag(15)
+                            Text("1 hour idle").tag(60)
+                            Text("Never").tag(0)
+                        }
+                        Toggle("Lock when the Mac sleeps or the screen locks", isOn: $lockOnSleep)
+                        Text("Lock now with ⌃⌘L or the lock in the title bar.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } header: {
+                        Text("Your notes are encrypted with a password.")
+                    }
+                    Section("Change or turn off the password") {
+                        SecureField("Current password:", text: $current)
+                        SecureField("New password:", text: $new)
+                        SecureField("Repeat new password:", text: $confirm)
+                        HStack {
+                            Button("Change Password") {
+                                run { try model.setPassword(new, current: current) }
+                            }
+                            .disabled(current.isEmpty || new.isEmpty || new != confirm || busy)
+                            Spacer()
+                            Button("Turn Off Password…", role: .destructive) {
+                                run { try model.removePassword(current) }
+                            }
+                            .disabled(current.isEmpty || busy)
+                        }
+                    }
+                } else {
+                    Section {
+                        Text("With a password, the notes database on this Mac and the notes in iCloud are encrypted (AES-256). MeiMemo asks for it when it starts and after it locks. Unlocking with Touch ID can be turned on afterwards.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        SecureField("Password:", text: $new)
+                        SecureField("Repeat password:", text: $confirm)
+                        Text("If you forget the password, the notes cannot be recovered.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Set Password") {
+                            run { try model.setPassword(new, current: nil) }
+                        }
+                        .disabled(new.isEmpty || new != confirm || busy)
+                    } header: {
+                        Text("Protect your notes with a password")
+                    }
+                }
+                if let message {
+                    Text(message).foregroundStyle(isError ? .red : .green)
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+
+    private func run(_ action: () throws -> Void) {
+        busy = true
+        defer { busy = false }
+        do {
+            try action()
+            message = "Done."
+            isError = false
+            current = ""; new = ""; confirm = ""
+        } catch {
+            message = error.localizedDescription
+            isError = true
+        }
+    }
+}
+
+// MARK: Sync
+
+struct SyncSettings: View {
+    let model: AppModel
+    @AppStorage(SyncEngine.enabledKey) private var enabled = false
+    @State private var password = ""
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Sync notes through iCloud Drive", isOn: Binding(get: { enabled },
+                                                                        set: { model.setSyncEnabled($0); enabled = $0 }))
+                    .disabled(model.isLocked || !SyncEngine.iCloudDriveAvailable)
+                Text("Notes are kept in iCloud Drive › MeiMemo, one small file per note, and merged on each Mac: the most recent change of a note wins. If your notes have a password, the files are encrypted with it.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !SyncEngine.iCloudDriveAvailable {
+                    Text("iCloud Drive is off. Turn it on in System Settings › Apple Account › iCloud.")
+                        .foregroundStyle(.orange)
+                }
+            }
+            if enabled {
+                Section {
+                    LabeledContent("Status:") { Text(statusDetail) }
+                    HStack {
+                        Button("Sync Now") { model.sync.run(model) }
+                            .disabled(model.isLocked)
+                        Button("Show in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([SyncEngine.folder])
+                        }
+                    }
+                }
+                if model.sync.status == .needsPassword {
+                    Section("The notes in iCloud have a password") {
+                        Text("They were protected on another Mac. Enter that password to sync this Mac. "
+                             + (model.lock.hasPassword ? "It replaces this Mac's password." : "This Mac's notes stay without a password unless you set one."))
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        SecureField("Password:", text: $password)
+                        Button("Join") {
+                            do {
+                                try model.joinProtectedSync(password: password)
+                                password = ""
+                                error = nil
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                        }
+                        .disabled(password.isEmpty)
+                        if let error { Text(error).foregroundStyle(.red) }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var statusDetail: String {
+        switch model.sync.status {
+        case .off: "Off"
+        case .syncing: "Syncing…"
+        case .idle(let date): date.map { "Synced at \($0.formatted(date: .omitted, time: .standard))" } ?? "Waiting"
+        case .needsPassword: "Password needed"
+        case .unavailable(let why), .failed(let why): why
+        }
     }
 }

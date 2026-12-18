@@ -7,6 +7,8 @@ import SwiftUI
 struct EditorView: NSViewRepresentable {
     let model: AppModel
     let noteID: UUID?
+    /// Changes when the open note was replaced from outside (sync): reload its text.
+    let revision: Int
     let font: NSFont
     let matches: [NSRange]
     let currentMatch: Int
@@ -31,16 +33,24 @@ struct EditorView: NSViewRepresentable {
             container.apply(font: font)
         }
         var reloaded = false
-        if c.loadedID != noteID {
+        if c.loadedID != noteID || c.revision != revision {
+            let sameNote = c.loadedID == noteID
+            let keepSelection = textView.selectedRange()
             c.loadedID = noteID
+            c.revision = revision
             reloaded = true
             let body = noteID.flatMap { _ in model.current?.body } ?? ""
             c.isLoading = true
             textView.string = body
             textView.recomputeLineStarts()
             textView.isEditable = noteID != nil
-            textView.setSelectedRange(NSRange(location: 0, length: 0))
-            textView.scroll(.zero)
+            if sameNote {
+                let length = (body as NSString).length
+                textView.setSelectedRange(NSRange(location: min(keepSelection.location, length), length: 0))
+            } else {
+                textView.setSelectedRange(NSRange(location: 0, length: 0))
+                textView.scroll(.zero)
+            }
             c.isLoading = false
             container.textDidChange()
         }
@@ -60,6 +70,7 @@ struct EditorView: NSViewRepresentable {
         var model: AppModel
         weak var container: EditorContainer?
         var loadedID: UUID?
+        var revision = 0
         var font: NSFont?
         var matches: [NSRange] = []
         var currentMatch = -1

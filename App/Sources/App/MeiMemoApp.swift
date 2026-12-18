@@ -8,19 +8,10 @@ struct MeiMemoApp: App {
     @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
 
     init() {
-        let db: DatabaseManager
-        do {
-            // `-databasePath <file>` on the command line opens another database (demos, testing).
-            let custom = UserDefaults.standard.string(forKey: "databasePath").map { URL(fileURLWithPath: $0) }
-            db = try DatabaseManager(url: custom ?? DatabaseManager.defaultURL())
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "MeiMemo cannot open its notes database"
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-            fatalError("Database: \(error)")
-        }
-        _model = State(initialValue: AppModel(db: db))
+        #if DEBUG
+        SelfTest.runIfRequested()
+        #endif
+        _model = State(initialValue: AppModel())
     }
 
     var body: some Scene {
@@ -32,11 +23,19 @@ struct MeiMemoApp: App {
         .commands { commands }
 
         Settings {
-            SettingsView()
+            SettingsView(model: model)
         }
     }
 
     @CommandsBuilder private var commands: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About MeiMemo") { AboutPanel.show() }
+        }
+        CommandGroup(after: .appSettings) {
+            Button("Lock MeiMemo") { model.lockNow() }
+                .keyboardShortcut("l", modifiers: [.command, .control])
+                .disabled(!model.lock.hasPassword || model.isLocked)
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Note") { model.newNote() }
                 .keyboardShortcut("n")
@@ -82,16 +81,16 @@ struct MeiMemoApp: App {
             .keyboardShortcut(.delete)
             .disabled(model.current == nil)
             Menu("Tag") {
-                ForEach(NoteTag.allCases) { tag in
+                ForEach(model.tags) { tag in
                     Button(tag.name) { model.setTag(tag) }
                 }
                 Divider()
                 Button("No Tag") { model.setTag(nil) }
             }
             .disabled(model.current == nil)
-            if model.current?.isArchived == true {
-                Button("Delete Permanently…") { model.deletePermanently() }
-            }
+            Button("Delete…") { model.delete() }
+                .keyboardShortcut(.delete, modifiers: [.command, .option])
+                .disabled(model.current == nil)
             Divider()
             Button("All Notes") { model.section = .all }.keyboardShortcut("1")
             Button("Pinned") { model.section = .pinned }.keyboardShortcut("2")

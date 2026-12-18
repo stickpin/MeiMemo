@@ -43,12 +43,19 @@ enum Theme {
     static let fieldBackground = dynamic(dark: 0x1F2429, light: 0xFFFFFF)
     static let listMatch = dynamic(dark: 0xF9AE58, light: 0xFFE08A, darkAlpha: 0.45, lightAlpha: 1)
 
-    static func tagColor(_ tag: NoteTag) -> NSColor {
-        switch tag {
-        case .work: hex(0x6699CC)
-        case .snippets: hex(0x99C794)
-        case .personal: hex(0xC594C5)
-        }
+    static func tagColor(_ tag: Tag) -> NSColor { color(hex: tag.color) }
+
+    /// "#RRGGBB" → colour (grey if it cannot be read).
+    static func color(hex: String) -> NSColor {
+        let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+        guard digits.count == 6, let v = UInt32(digits, radix: 16) else { return .systemGray }
+        return Self.hex(v)
+    }
+
+    static func hexString(_ color: NSColor) -> String {
+        guard let c = color.usingColorSpace(.sRGB) else { return "#888888" }
+        return String(format: "#%02X%02X%02X", Int((c.redComponent * 255).rounded()),
+                      Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
     }
 }
 

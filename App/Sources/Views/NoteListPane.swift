@@ -18,11 +18,12 @@ struct NoteListPane: View {
             .labelsHidden()
             .controlSize(.small)
 
-            HStack(spacing: 6) {
-                ForEach(NoteTag.allCases) { tag in
-                    TagChip(tag: tag, isOn: model.tags.contains(tag)) { model.toggleTag(tag) }
+            if !model.tags.isEmpty {
+                ChipFlow(spacing: 6) {
+                    ForEach(model.tags) { tag in
+                        TagChip(tag: tag, isOn: model.tagFilter.contains(tag.id)) { model.toggleTagFilter(tag) }
+                    }
                 }
-                Spacer()
             }
 
             Text(model.resultCountText)
@@ -39,7 +40,7 @@ struct NoteListPane: View {
 }
 
 struct TagChip: View {
-    let tag: NoteTag
+    let tag: Tag
     let isOn: Bool
     let action: () -> Void
 
@@ -68,7 +69,8 @@ struct NoteList: View {
             ScrollView {
                 LazyVStack(spacing: 1) {
                     ForEach(model.items) { item in
-                        NoteRow(item: item, query: model.query, isSelected: item.id == model.current?.id)
+                        NoteRow(item: item, tag: model.tag(id: item.note.tagID), query: model.query,
+                                isSelected: item.id == model.current?.id)
                             .id(item.id)
                             .contentShape(Rectangle())
                             .onTapGesture { model.open(item.id) }
@@ -91,24 +93,61 @@ struct RowMenu: View {
     let item: NoteListItem
 
     var body: some View {
-        Button(item.note.isPinned ? "Unpin" : "Pin") { model.open(item.id); model.togglePin() }
+        let id = item.id
+        Button(item.note.isPinned ? "Unpin" : "Pin") { model.togglePin(id) }
         Menu("Tag") {
-            ForEach(NoteTag.allCases) { tag in
-                Button(tag.name) { model.open(item.id); model.setTag(tag) }
+            ForEach(model.tags) { tag in
+                Button(tag.name) { model.setTag(tag, for: id) }
             }
             Divider()
-            Button("No Tag") { model.open(item.id); model.setTag(nil) }
+            Button("No Tag") { model.setTag(nil, for: id) }
         }
         Divider()
-        Button(item.note.isArchived ? "Move Out of Archive" : "Archive") { model.open(item.id); model.toggleArchive() }
-        if item.note.isArchived {
-            Button("Delete Permanently…") { model.open(item.id); model.deletePermanently() }
+        Button(item.note.isArchived ? "Move Out of Archive" : "Archive") { model.toggleArchive(id) }
+        Button("Delete…") { model.delete(id) }
+    }
+}
+
+/// Lays chips out in rows, wrapping when the list is narrow.
+struct ChipFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.last.map { $0.y + $0.height } ?? 0
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            for (index, x) in row.items {
+                subviews[index].place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + row.y), proposal: .unspecified)
+            }
         }
+    }
+
+    private struct Row { var items: [(Int, CGFloat)] = []; var y: CGFloat = 0; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows = [Row()]
+        for (i, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(.unspecified)
+            if rows[rows.count - 1].width > 0, rows[rows.count - 1].width + spacing + size.width > width {
+                let last = rows[rows.count - 1]
+                rows.append(Row(y: last.y + last.height + spacing))
+            }
+            let x = rows[rows.count - 1].width == 0 ? 0 : rows[rows.count - 1].width + spacing
+            rows[rows.count - 1].items.append((i, x))
+            rows[rows.count - 1].width = x + size.width
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+        }
+        return rows
     }
 }
 
 struct NoteRow: View {
     let item: NoteListItem
+    let tag: Tag?
     let query: SearchQuery?
     let isSelected: Bool
 
@@ -116,7 +155,7 @@ struct NoteRow: View {
         let note = item.note
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                if let tag = note.tag {
+                if let tag {
                     Circle().fill(Color(Theme.tagColor(tag))).frame(width: 7, height: 7)
                 }
                 Text(highlighted(note.title, bold: true))

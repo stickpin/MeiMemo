@@ -9,6 +9,22 @@ enum DebugSnapshot {
         let defaults = UserDefaults.standard
         guard let path = defaults.string(forKey: "snapshotPath") else { return }
         try? await Task.sleep(for: .seconds(1.5))
+        // Scripted password and sync steps, for testing without clicking.
+        do {
+            if let pw = defaults.string(forKey: "testUnlock") { try model.unlock(password: pw) }
+            if let pw = defaults.string(forKey: "testSetPassword") { try model.setPassword(pw, current: nil) }
+            if let change = defaults.string(forKey: "testChangePassword")?.split(separator: ":").map(String.init), change.count == 2 {
+                try model.setPassword(change[1], current: change[0])
+            }
+            if let pw = defaults.string(forKey: "testJoin") {
+                model.sync.run(model)
+                try model.joinProtectedSync(password: pw)
+            }
+        } catch {
+            print("TEST ERROR: \(error.localizedDescription)")
+        }
+        model.sync.run(model)
+        print("TEST locked=\(model.isLocked) hasPassword=\(model.lock.hasPassword) notes=\(model.items.count) sync=\(model.sync.statusText)")
         if let search = defaults.string(forKey: "demoSearch") {
             model.searchField.focus()
             model.setSearchText(search)

@@ -10,7 +10,7 @@ struct EditorPane: View {
             if let note = model.current {
                 EditorHeader(model: model, note: note)
             }
-            EditorView(model: model, noteID: model.current?.id,
+            EditorView(model: model, noteID: model.current?.id, revision: model.editorRevision,
                        font: EditorFont.font(name: fontName, size: fontSize),
                        matches: model.matchRanges, currentMatch: model.currentMatch)
                 .overlay {
@@ -44,7 +44,7 @@ struct EditorHeader: View {
                 .foregroundStyle(Color(Theme.primaryText))
                 .lineLimit(1)
                 .truncationMode(.tail)
-            TagMenu(model: model, tag: note.tag)
+            TagMenu(model: model, tag: model.tag(id: note.tagID))
             if note.isArchived {
                 Text("Archived").font(.system(size: 11)).foregroundStyle(Color(Theme.secondaryText))
             }
@@ -68,11 +68,11 @@ struct EditorHeader: View {
 
 struct TagMenu: View {
     let model: AppModel
-    let tag: NoteTag?
+    let tag: Tag?
 
     var body: some View {
         Menu {
-            ForEach(NoteTag.allCases) { t in
+            ForEach(model.tags) { t in
                 Button {
                     model.setTag(t)
                 } label: {
@@ -81,6 +81,9 @@ struct TagMenu: View {
             }
             Divider()
             Button("No Tag") { model.setTag(nil) }
+            Divider()
+            SettingsLink { Text("Edit Tags…") }
+                .simultaneousGesture(TapGesture().onEnded { UserDefaults.standard.set("tags", forKey: "settingsTab") })
         } label: {
             HStack(spacing: 5) {
                 Circle().fill(tag.map { Color(Theme.tagColor($0)) } ?? Color.clear)

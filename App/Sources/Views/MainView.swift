@@ -9,6 +9,9 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 0) {
             TitleBar(model: model)
+            if model.isLocked {
+                LockView(model: model)
+            } else {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     EditorPane(model: model)
@@ -20,6 +23,7 @@ struct MainView: View {
                 }
             }
             StatusBar(model: model)
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 760, minHeight: 420)
@@ -38,36 +42,84 @@ struct MainView: View {
 
 struct TitleBar: View {
     let model: AppModel
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         HStack(spacing: 12) {
             Text("MeiMemo")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color(Theme.primaryText))
-            Label("Local only · iCloud sync coming", systemImage: "icloud.slash")
-                .font(.system(size: 11))
-                .foregroundStyle(Color(Theme.secondaryText))
-                .help("iCloud sync arrives in a later version. Notes are stored on this Mac.")
+            SyncBadge(model: model)
             Spacer()
+            if !model.isLocked {
+                Button {
+                    model.newNote()
+                } label: {
+                    Label("New Note", systemImage: "square.and.pencil")
+                }
+                .buttonStyle(TitleBarButtonStyle())
+                .help("New note (⌘N)")
+            }
             Button {
-                model.newNote()
+                if model.lock.hasPassword {
+                    model.lockNow()
+                } else {
+                    UserDefaults.standard.set("security", forKey: "settingsTab")
+                    openSettings()
+                }
             } label: {
-                Label("New Note", systemImage: "square.and.pencil")
+                Image(systemName: model.isLocked ? "lock.fill" : "lock.open")
             }
             .buttonStyle(TitleBarButtonStyle())
-            .help("New note (⌘N)")
-            Button {} label: {
-                Image(systemName: "lock.open")
-            }
-            .buttonStyle(TitleBarButtonStyle())
-            .disabled(true)
-            .help("Lock with password and Touch ID: coming soon")
+            .disabled(model.isLocked)
+            .help(model.lock.hasPassword ? "Lock now (⌃⌘L)" : "Protect your notes with a password…")
         }
         .padding(.leading, 84)   // room for the window buttons
         .padding(.trailing, 12)
         .frame(height: 38)
         .background(Color(Theme.titleBar))
         .overlay(alignment: .bottom) { Rectangle().fill(Color(Theme.divider)).frame(height: 1) }
+    }
+}
+
+struct SyncBadge: View {
+    let model: AppModel
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        let status = model.sync.status
+        let icon: String = switch status {
+        case .off: "icloud.slash"
+        case .syncing: "arrow.triangle.2.circlepath.icloud"
+        case .idle: "checkmark.icloud"
+        case .unavailable, .failed, .needsPassword: "exclamationmark.icloud"
+        }
+        Button {
+            UserDefaults.standard.set("sync", forKey: "settingsTab")
+            openSettings()
+        } label: {
+            Label(model.isLocked ? "Locked" : model.sync.statusText, systemImage: model.isLocked ? "lock" : icon)
+                .font(.system(size: 11))
+                .foregroundStyle(Color(problem(status) ? Theme.matchLabel : Theme.secondaryText))
+        }
+        .buttonStyle(.plain)
+        .help(helpText(status))
+    }
+
+    private func problem(_ s: SyncEngine.Status) -> Bool {
+        switch s {
+        case .unavailable, .failed, .needsPassword: true
+        default: false
+        }
+    }
+
+    private func helpText(_ s: SyncEngine.Status) -> String {
+        switch s {
+        case .off: "Notes are only on this Mac. Click to set up iCloud sync."
+        case .unavailable(let why), .failed(let why): why
+        case .needsPassword: "Enter the password of your notes in iCloud (Settings > Sync)."
+        default: "Notes sync through iCloud Drive. Click for sync settings."
+        }
     }
 }
 
@@ -87,17 +139,13 @@ struct TitleBarButtonStyle: ButtonStyle {
 
 struct StatusBar: View {
     let model: AppModel
-    @AppStorage(SettingsKey.fontName) private var fontName = EditorFont.defaultName
-    @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
 
     var body: some View {
-        HStack(spacing: 18) {
+        HStack {
             if model.current != nil {
                 Text("Line \(model.cursor.line), Column \(model.cursor.column)")
             }
             Spacer()
-            Text("\(EditorFont.font(name: fontName, size: fontSize).familyName ?? fontName) \(fontSize.formatted())")
-            Text("Plain Text")
         }
         .font(.system(size: 11))
         .foregroundStyle(Color(Theme.secondaryText))

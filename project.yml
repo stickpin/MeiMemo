@@ -4,10 +4,11 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+  # GRDB built with SQLCipher (encrypted database), fetched and patched by this script.
+  preGenCommand: scripts/fetch-grdb.sh
 packages:
   GRDB:
-    url: https://github.com/groue/GRDB.swift
-    from: 7.0.0
+    path: build/deps/GRDB.swift
 targets:
   MeiMemo:
     type: application
@@ -17,16 +18,23 @@ targets:
       - App/Resources
     dependencies:
       - package: GRDB
+    entitlements:
+      path: App/MeiMemo.entitlements
+      properties:
+        # SQLCipher is an embedded framework; with an ad-hoc signature (no team ID), the hardened
+        # runtime only loads it when library validation is off.
+        com.apple.security.cs.disable-library-validation: true
     info:
       path: App/Info.plist
       properties:
         CFBundleName: MeiMemo
         CFBundleDisplayName: MeiMemo
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "Copyright © 2026 Jacob Berelman.\nAll rights reserved."
         LSApplicationCategoryType: public.app-category.productivity
+        NSFaceIDUsageDescription: MeiMemo uses Touch ID to unlock your notes.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.meimemo.MeiMemo
