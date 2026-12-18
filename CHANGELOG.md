@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
 
 - **Fixed:** the Tags and Password tabs in Settings lost their icon and name while MeiMemo was locked.
 
