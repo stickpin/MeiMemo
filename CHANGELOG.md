@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.2
 
 - **Fixed: Touch ID didn't unlock** after an update. The key for Touch ID is now kept by the Mac's Secure Enclave instead of the keychain, so updates no longer break it and macOS no longer asks for keychain access. After updating, unlock once with the password; Touch ID works again from then on.
 
