@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MeiMemo app icon, vector master (1024 px canvas).
+     The asset catalog is rendered by Design/make-icon.swift, which draws this same glyph onto
+     Design/icon-base.png, the tile and "MEI" text shared pixel for pixel with MeiRadio, MeiSound
+     and MeiConnect. The tile and text below are a vector approximation of that PNG.
+     Glyph: 256-unit design, scaled by 419/121 (= 3.4628) so its stroked box is 419 px high and
+     centred in the shared symbol box (x 258…765, y 280…699 y-down); stroke 15 units = 52 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B2B33"/>
+      <stop offset="1" stop-color="#141418"/>
+    </linearGradient>
+    <!-- x 284 → 740 on the canvas, expressed in glyph units -->
+    <linearGradient id="mei" gradientUnits="userSpaceOnUse" x1="62.31" y1="0" x2="193.99" y2="0">
+      <stop offset="0" stop-color="#5794F7"/>
+      <stop offset="0.5" stop-color="#AF75B0"/>
+      <stop offset="1" stop-color="#F9585F"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"
+        stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
+  <g transform="translate(68.26 70.50) scale(3.4628)" fill="none" stroke="url(#mei)"
+     stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M92 80 V78 A10 10 0 0 1 102 68 H176 A10 10 0 0 1 186 78 V142 A10 10 0 0 1 176 152 H174"/>
+    <rect x="70" y="92" width="100" height="82" rx="12"/>
+    <path d="M90 120 H150 M90 146 H132"/>
+  </g>
+  <text x="512" y="818" text-anchor="middle" fill="#ECECF1" font-family="SF Pro Display, Helvetica Neue, Helvetica, Arial, sans-serif"
+        font-weight="700" font-size="76" letter-spacing="6">MEI</text>
+</svg>
