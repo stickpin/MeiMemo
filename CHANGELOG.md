@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0
+
+The first version.
+
+- **Instant search across all notes:** one field searches every note at once (SQLite FTS5, trigram), ranked, with the matching line highlighted in the list and every match highlighted in the editor ("n of m matches", ⌘G / ⇧⌘G).
+- **Sublime-like editor:** plain text in Menlo 10, Mariana colours in dark mode, line numbers, current-line band, find inside a note (⌘F), undo per note, autosave.
+- **Organise:** pin (⌘P), archive (⌘⌫), delete (⌥⌘⌫), and your own tags with colours (Settings › Tags).
+- **Password:** the notes database is encrypted (SQLCipher, AES-256); unlock with the password or Touch ID; locks when idle, on sleep, or with ⌃⌘L.
+- **iCloud sync:** through iCloud Drive between your Macs, encrypted when the notes have a password.
+- **Import:** File › Import Text Files… for .txt and .md files or whole folders.
+- Light, dark or system appearance.

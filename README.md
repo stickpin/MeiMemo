@@ -16,6 +16,23 @@ It replaces a Sublime Text window with fifty open tabs.</p>
 - macOS 14 (Sonoma) or later
 - To build: Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
+## Install
+
+Download `MeiMemo-<version>.zip` from [Releases](https://github.com/stickpin/MeiMemo/releases), unzip
+it and move `MeiMemo.app` to the Applications folder. The app is not notarized by Apple; if macOS
+refuses to open a downloaded copy, remove the download mark once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/MeiMemo.app
+```
+
+## Making a release
+
+Set `CFBundleShortVersionString` in `project.yml`, add a section for the version to `CHANGELOG.md`,
+and run `scripts/release.sh`. It builds for Apple silicon and Intel and writes
+`build/release/<version>/MeiMemo-<version>.zip` and the release notes. Then tag `v<version>` and
+create the GitHub release "MeiMemo <version>" with the zip and those notes.
+
 ## Building and installing
 
 ```sh
