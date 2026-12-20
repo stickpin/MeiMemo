@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The note editor: an NSTextView (TextKit 2) in a scroll view, with the line-number gutter.
-/// Plain text, undo (kept per note), the standard find bar (⌘F while typing), and the search
-/// matches drawn as temporary highlights that never touch the text or the undo history.
+/// Plain text, undo (kept per note), and the matches of the search or the
+/// find bar drawn as temporary highlights that never touch the text or the undo history.
 struct EditorView: NSViewRepresentable {
     let model: AppModel
     let noteID: UUID?
@@ -53,6 +53,9 @@ struct EditorView: NSViewRepresentable {
             }
             c.isLoading = false
             container.textDidChange()
+            // The find bar searches the editor's text, which is new now.
+            let find = model.find
+            DispatchQueue.main.async { sameNote ? find.bodyChanged() : find.noteChanged() }
         }
         if reloaded || c.matches != matches || c.currentMatch != currentMatch {
             c.matches = matches
@@ -91,6 +94,16 @@ struct EditorView: NSViewRepresentable {
             let position = textView.lineAndColumn()
             if model.cursor != position { model.cursor = position }
             container?.gutter.needsDisplay = true
+            if !isLoading, textView.window?.firstResponder === textView {
+                model.find.caretMoved(to: textView.selectedRange().location)
+            }
+        }
+
+        /// Esc closes the find bar.
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard model.find.isVisible, selector == #selector(NSResponder.cancelOperation(_:)) else { return false }
+            model.find.close()
+            return true
         }
 
         /// One undo history per note, so ⌘Z never reaches into another note.
@@ -99,7 +112,18 @@ struct EditorView: NSViewRepresentable {
             if let manager = undoManagers[id] { return manager }
             let manager = UndoManager()
             undoManagers[id] = manager
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                NotificationCenter.default.addObserver(self, selector: #selector(didUndoOrRedo(_:)), name: name, object: manager)
+            }
             return manager
+        }
+
+        /// The text view does not always report a change made by undo, which left the old text in
+        /// the saved note. So check after every undo and redo.
+        @objc private func didUndoOrRedo(_ notification: Notification) {
+            guard let textView = container?.textView, let id = loadedID, undoManagers[id] === notification.object as? UndoManager,
+                  let body = model.current?.body, model.current?.id == id, textView.string != body else { return }
+            textView.didChangeText()
         }
     }
 }
@@ -117,8 +141,6 @@ final class EditorContainer: NSView {
         textView.isRichText = false
         textView.importsGraphics = false
         textView.allowsUndo = true
-        textView.usesFindBar = true
-        textView.isIncrementalSearchingEnabled = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
@@ -150,7 +172,6 @@ final class EditorContainer: NSView {
         scrollView.drawsBackground = true
         scrollView.backgroundColor = Theme.editorBackground
         scrollView.borderType = .noBorder
-        scrollView.findBarPosition = .aboveContent
         scrollView.contentView.postsBoundsChangedNotifications = true
 
         // macOS 14 no longer clips views to their bounds by default; the editor must not

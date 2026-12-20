@@ -10,6 +10,7 @@ final class AppModel {
     let lock = LockController()
     let sync = SyncEngine()
     let editor = EditorBridge()
+    let find: FindModel
     let searchField = SearchFieldBridge()
 
     private(set) var items: [NoteListItem] = []
@@ -34,6 +35,7 @@ final class AppModel {
     private static let saveDelay: Duration = .milliseconds(600)
 
     init() {
+        find = FindModel(editor: editor)
         if !lock.hasPassword {
             do {
                 try openDatabase(key: nil)
@@ -84,6 +86,7 @@ final class AppModel {
         counts = NoteCounts()
         tags = []
         matchRanges = []
+        find.reset()
         dirty = false
         if let db { try db.dbQueue.close() }
         db = nil
@@ -366,6 +369,7 @@ final class AppModel {
         if let i = items.firstIndex(where: { $0.id == note.id }) { items[i].note = note }
         dirty = true
         updateMatches(resetCurrent: false)
+        find.bodyChanged()
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: Self.saveDelay)
@@ -504,32 +508,27 @@ final class EditorBridge {
         textView.showFindIndicator(for: range)
     }
 
+    // MARK: Find bar
+
+    weak var findField: NSTextField?
+    weak var replaceField: NSTextField?
+    /// After a replacement, ⌘Z in the find bar undoes it in the note, until something is typed
+    /// in the bar again.
+    var undoReachesNote = false
+
+    var isInFindBar: Bool { findField?.currentEditor() != nil || replaceField?.currentEditor() != nil }
+
     /// The editor or its find bar has the keyboard.
-    var isInNote: Bool {
-        guard let textView, let scrollView = textView.enclosingScrollView,
-              let responder = textView.window?.firstResponder as? NSView else { return false }
-        return responder.isDescendant(of: scrollView)
-    }
+    var isInNote: Bool { isFocused || isInFindBar }
 
-    var isFindBarVisible: Bool { textView?.enclosingScrollView?.isFindBarVisible ?? false }
+    /// The bar is about to appear: its field takes the keyboard once it is in the window.
+    var focusesNewFindField = false
 
-    /// Opens the find bar, looking for the selected text if there is any (within one line).
-    /// With the cursor in the find bar itself, what was typed there stays.
-    func showFind(replace: Bool) {
-        guard let textView else { return }
-        let selected = (textView.string as NSString).substring(with: textView.selectedRange())
-        if !selected.isEmpty, !selected.contains(where: \.isNewline), isFocused || !isInNote {
-            findBar(.setSearchString)
-        }
-        findBar(replace ? .showReplaceInterface : .showFindInterface)
-    }
-
-    /// Standard find bar actions (Find Next, …).
-    func findBar(_ action: NSTextFinder.Action) {
-        guard let textView else { return }
-        let item = NSMenuItem()
-        item.tag = action.rawValue
-        textView.performTextFinderAction(item)
+    func focusFindField() {
+        guard let findField, let window = findField.window else { focusesNewFindField = true; return }
+        focusesNewFindField = false
+        window.makeFirstResponder(findField)
+        findField.currentEditor()?.selectAll(nil)
     }
 }
 

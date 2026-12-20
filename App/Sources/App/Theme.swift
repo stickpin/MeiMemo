@@ -41,6 +41,8 @@ enum Theme {
     static let primaryText = dynamic(dark: 0xD8DEE9, light: 0x1D1D1F)
     static let secondaryText = dynamic(dark: 0x8B939E, light: 0x6E6E73)
     static let fieldBackground = dynamic(dark: 0x1F2429, light: 0xFFFFFF)
+    static let fieldBorder = dynamic(dark: 0x424C57, light: 0xC9C9CE)
+    static let barButton = dynamic(dark: 0x3B444F, light: 0xE2E2E7)
     static let listMatch = dynamic(dark: 0xF9AE58, light: 0xFFE08A, darkAlpha: 0.45, lightAlpha: 1)
 
     static func tagColor(_ tag: Tag) -> NSColor { color(hex: tag.color) }

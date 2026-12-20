@@ -34,7 +34,7 @@ struct MeiMemoApp: App {
 
     /// ⌘G follows the find bar while it is open in the note, otherwise the search of all notes.
     private var findsInNote: Bool {
-        model.editor.isInNote && (model.query == nil || model.editor.isFindBarVisible)
+        model.editor.isInNote && (model.query == nil || model.find.isVisible)
     }
 
     @CommandsBuilder private var commands: some Commands {
@@ -59,21 +59,21 @@ struct MeiMemoApp: App {
         CommandGroup(replacing: .textEditing) {
             Button("Find…") {
                 // ⌘F searches inside the note while typing in it, otherwise all notes.
-                if model.editor.isInNote { model.editor.showFind(replace: false) } else { model.searchField.focus() }
+                if model.editor.isInNote { model.find.show(replace: false) } else { model.searchField.focus() }
             }
             .keyboardShortcut("f")
-            Button("Find and Replace…") { model.editor.showFind(replace: true) }
+            Button("Find and Replace…") { model.find.show(replace: true) }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(model.current == nil)
             Button("Find Next") {
-                if findsInNote { model.editor.findBar(.nextMatch) } else { model.showMatch(offset: 1) }
+                if findsInNote { model.find.step(1) } else { model.showMatch(offset: 1) }
             }
             .keyboardShortcut("g")
             Button("Find Previous") {
-                if findsInNote { model.editor.findBar(.previousMatch) } else { model.showMatch(offset: -1) }
+                if findsInNote { model.find.step(-1) } else { model.showMatch(offset: -1) }
             }
             .keyboardShortcut("g", modifiers: [.command, .shift])
-            Button("Use Selection for Find") { model.editor.findBar(.setSearchString) }
+            Button("Use Selection for Find") { model.find.useSelection() }
                 .keyboardShortcut("e")
             Divider()
             Button("Search All Notes") { model.searchField.focus() }
@@ -94,7 +94,14 @@ struct MeiMemoApp: App {
                 Button("No Tag") { model.setTag(nil) }
             }
             .disabled(model.current == nil)
-            Button("Delete…") { model.delete() }
+            Button("Delete…") {
+                // In the find bar ⌘⌫ clears the field, as in any text field.
+                if model.editor.isInFindBar {
+                    NSApp.sendAction(#selector(NSResponder.deleteToBeginningOfLine(_:)), to: nil, from: nil)
+                } else {
+                    model.delete()
+                }
+            }
             .keyboardShortcut(.delete)
             .disabled(model.current == nil)
             Divider()

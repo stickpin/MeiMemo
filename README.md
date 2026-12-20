@@ -112,7 +112,7 @@ same 52 px stroke and blue → red gradient as the other apps. `Design/AppIcon.s
 | ↑ / ↓ in search | Move through the results |
 | Return in search | Open the note at its first match |
 | Esc in search | Clear the search |
-| ⌘G / ⇧⌘G | Next / previous match |
+| ⌘G / ⇧⌘G | Next / previous match (in the find bar also Return / ⇧Return) |
 | ⌘P | Pin / unpin |
 | ⌘⌫ | Delete the note, after asking |
 | ⌃⌘A | Archive / move out of the archive |

@@ -10,9 +10,13 @@ struct EditorPane: View {
             if let note = model.current {
                 EditorHeader(model: model, note: note)
             }
+            if model.current != nil, model.find.isVisible {
+                FindBar(find: model.find, editor: model.editor)
+            }
             EditorView(model: model, noteID: model.current?.id, revision: model.editorRevision,
                        font: EditorFont.font(name: fontName, size: fontSize),
-                       matches: model.matchRanges, currentMatch: model.currentMatch)
+                       matches: model.find.isHighlighting ? model.find.ranges : model.matchRanges,
+                       currentMatch: model.find.isHighlighting ? model.find.current : model.currentMatch)
                 .overlay {
                     if model.current == nil {
                         VStack(spacing: 8) {

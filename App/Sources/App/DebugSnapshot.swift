@@ -119,48 +119,126 @@ enum DebugSnapshot {
         model.setSearchText("")
         await shoot("cleared")
 
-        // Find bar. The find text is shared by all apps, so put it back afterwards.
-        let shared = NSPasteboard(name: .find)
-        let before = shared.string(forType: .string)
-        defer {
-            shared.clearContents()
-            if let before { shared.setString(before, forType: .string) }
+        // The find bar, driven the way keys and menus drive it.
+        let find = model.find
+        let saved = (find.caseSensitive, find.wholeWord, find.regex)
+        defer { (find.caseSensitive, find.wholeWord, find.regex) = saved }
+        (find.caseSensitive, find.wholeWord, find.regex) = (false, false, false)
+        var failures = 0
+        func check(_ what: String, _ ok: Bool) {
+            if !ok { failures += 1 }
+            print("TEST \(ok ? "PASS" : "FAIL") \(what) [\(find.countText)] \(textView.selectedRange())")
         }
-        func fields(_ v: NSView) -> [NSTextField] { v.subviews.flatMap { [$0 as? NSTextField].compactMap { $0 } + fields($0) } }
-        func press(_ title: String, _ step: String) async {
-            let items = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
-            guard let menu = items.first(where: { $0.indexOfItem(withTitle: title) >= 0 }) else { print("TEST no menu \(title)"); return }
+        func pause() async { try? await Task.sleep(for: .seconds(0.25)) }
+        func press(_ title: String) async {
+            guard let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first(where: { $0.indexOfItem(withTitle: title) >= 0 }) else {
+                check("menu \(title) exists", false); return
+            }
             menu.update()
             menu.performActionForItem(at: menu.indexOfItem(withTitle: title))
-            try? await Task.sleep(for: .seconds(0.8))
-            let texts = fields(textView.enclosingScrollView!.findBarView ?? NSView()).filter { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor }.map(\.stringValue)
-            print("TEST \(step): find bar \(model.editor.isFindBarVisible), fields \(texts), selection \(textView.selectedRange())")
+            await pause()
+        }
+        func key(_ selector: Selector, in field: NSTextField?) async {
+            (field?.currentEditor() as? NSTextView)?.doCommand(by: selector)
+            await pause()
+        }
+        func type(_ text: String, in field: NSTextField?) async {
+            window.makeFirstResponder(field)
+            field?.currentEditor()?.selectAll(nil)
+            (field?.currentEditor() as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            await pause()
         }
         func select(_ text: String) {
             model.editor.focus()
             textView.setSelectedRange((textView.string as NSString).range(of: text))
         }
-        select("server_name")
-        await press("Find…", "find selection")
-        select("listen")
-        await press("Find…", "find another selection, bar open")
-        textView.enclosingScrollView?.isFindBarVisible = false
-        select("proxy")
-        await press("Find and Replace…", "replace selection")
-        print("TEST focus: in note \(model.editor.isInNote), key window \(window.isKeyWindow), responder \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "-")")
-        await press("Find Next", "next match from the find bar")
-        await press("Find Next", "and the next")
+        func undo() async { window.firstResponder?.tryToPerform(Selector(("undo:")), with: nil); await pause() }
+        let body = "One two three\none TWO three\ntwofold two\ncost: 10 EUR, 20 EUR\nhttps://cdn.example.com/a/1.ts\nhttps://cdn.example.com/a/2.ts\n"
         model.editor.focus()
-        await press("Find Next", "next match from the text")
-        await press("Find Previous", "previous match from the text")
-        await shoot("replace")
-        select("{\n")
-        await press("Find…", "selection over two lines keeps the text")
-        textView.enclosingScrollView?.isFindBarVisible = false
+        textView.insertText(body, replacementRange: NSRange(location: 0, length: (textView.string as NSString).length))
+        await pause()
+
+        textView.breakUndoCoalescing()
+        textView.undoManager?.removeAllActions()
+
+        // Undo must reach the saved note, not only the text on screen.
+        for (name, range) in [("typing", NSRange(location: 3, length: 0)), ("replacing", NSRange(location: 4, length: 3))] {
+            textView.breakUndoCoalescing()
+            textView.insertText("XY", replacementRange: range)
+            textView.breakUndoCoalescing()
+            await pause()
+            await undo()
+            check("editor ⌘Z after \(name) is saved", textView.string == body && model.current?.body == body)
+            window.firstResponder?.tryToPerform(Selector(("redo:")), with: nil); await pause()
+            check("editor ⇧⌘Z after \(name) is saved", textView.string != body && model.current?.body == textView.string)
+            await undo()
+        }
+
+        textView.setSelectedRange(NSRange(location: 4, length: 3))
+        await press("Find…")
+        check("⌘F takes the selection and the keyboard", find.text == "two" && model.editor.isInFindBar && !find.showsReplace)
+        check("4 matches, first is current", find.countText == "1 of 4")
+        await key(#selector(NSResponder.insertNewline(_:)), in: model.editor.findField)
+        check("Return: next", find.countText == "2 of 4")
+        await press("Find Previous"); await press("Find Previous")
+        check("⇧⌘G twice goes around", find.countText == "4 of 4")
+        find.caseSensitive = true; await pause()
+        check("Aa", find.ranges.count == 3)
+        find.wholeWord = true; await pause()
+        check("W", find.ranges.count == 2)
+        find.caseSensitive = false; find.wholeWord = false
+        await press("Find and Replace…")
+        check("⌥⌘F opens the second row", find.showsReplace && model.editor.replaceField != nil)
+        if let a = model.editor.findField, let b = model.editor.replaceField {
+            check("fields start together", abs(a.convert(a.bounds, to: nil).minX - b.convert(b.bounds, to: nil).minX) < 0.6)
+        }
+        await key(#selector(NSResponder.insertTab(_:)), in: model.editor.findField)
+        check("Tab goes to Replace", model.editor.replaceField?.currentEditor() != nil)
+        await type("2", in: model.editor.replaceField)
+        find.replaceAll(); await pause()
+        check("Replace All", textView.string.hasPrefix("One 2 three\none 2 three\n2fold 2\n") && find.countText == "No matches")
+        check("saved in the note", model.current?.body == textView.string)
+        await undo()
+        check("one ⌘Z from the bar undoes it", textView.string == body && model.current?.body == body && find.ranges.count == 4)
+        await type("https://cdn.example.com/a/", in: model.editor.findField)
+        check("typing finds", find.countText == "1 of 2")
+        await type("https://media.example.com/b/", in: model.editor.replaceField)
+        await shoot("find-dark")
+        await key(#selector(NSResponder.insertNewline(_:)), in: model.editor.replaceField)
+        check("Return in Replace: one changed, next is current", textView.string.contains("media.example.com/b/1.ts") && textView.string.contains("cdn.example.com/a/2.ts") && find.countText == "1 of 1")
+        await undo()
+        check("⌘Z", textView.string == body && model.current?.body == body)
+        find.regex = true
+        await type("(\\d+) EUR", in: model.editor.findField)
+        await type("€$1", in: model.editor.replaceField)
+        find.replaceAll(); await pause()
+        check("regular expression with $1", textView.string.contains("cost: €10, €20"))
+        await undo()
+        await type("(", in: model.editor.findField)
+        check("broken expression is reported", find.isInvalid && !find.canReplace)
+        find.regex = false
+        model.editor.focus()
         textView.setSelectedRange(NSRange(location: 0, length: 0))
-        model.editor.focus()
-        await press("Find…", "no selection keeps the text")
-        textView.enclosingScrollView?.isFindBarVisible = false
+        await type("three", in: model.editor.findField)
+        await key(#selector(NSResponder.cancelOperation(_:)), in: model.editor.findField)
+        check("Esc closes, match selected, editor has the keyboard", !find.isVisible && model.editor.isFocused && textView.selectedRange() == NSRange(location: 8, length: 5))
+        await press("Find Next")
+        check("⌘G without the bar", textView.selectedRange() == NSRange(location: 22, length: 5))
+        textView.setSelectedRange(NSRange(location: 0, length: 20))
+        await press("Find…")
+        check("selection over two lines keeps the text", find.text == "three")
+        if let other = model.items.first(where: { $0.id != model.current?.id }) { model.open(other.id); await pause() }
+        check("another note: searched anew, bar stays", find.isVisible && find.ranges.allSatisfy { $0.location + $0.length <= (textView.string as NSString).length })
+        find.close()
+        await shoot("bar-closed")
+        print("TEST find bar: \(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")")
+
+        select("")
+        await press("Find and Replace…")
+        await type("a", in: model.editor.findField)
+        NSApp.appearance = NSAppearance(named: .aqua)
+        await shoot("find-light")
+        find.close()
     }
 
     /// Prints the Settings tabs before locking, while locked and after unlocking.
