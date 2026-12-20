@@ -209,5 +209,12 @@ final class EditorContainer: NSView {
                 tlm.addRenderingAttribute(.backgroundColor, value: Theme.matchOther, for: range)
             }
         }
+        // TextKit 2 draws the lines in views of its own and does not redraw them for a changed
+        // rendering attribute: without this, highlights stay (or stay away) until the next layout.
+        func redraw(_ view: NSView) {
+            view.needsDisplay = true
+            view.subviews.forEach(redraw)
+        }
+        redraw(textView)
     }
 }

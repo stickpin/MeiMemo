@@ -35,6 +35,7 @@ enum DebugSnapshot {
                 print("TEST scroller \(type(of: sv.verticalScroller.map { $0 } as Any)) width=\(sv.verticalScroller?.frame.width ?? 0) style=\(sv.scrollerStyle.rawValue)")
             }
         }
+        if defaults.bool(forKey: "testFind") { await findAndHighlights(model: model, path: path) }
         if let pw = defaults.string(forKey: "testSettingsLock") {
             await settingsTabsAcrossLock(password: pw, model: model, path: path)
         }
@@ -84,6 +85,82 @@ enum DebugSnapshot {
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
         if defaults.bool(forKey: "snapshotQuit") { NSApp.terminate(nil) }
+    }
+
+    /// What the window really shows on screen (cacheDisplay would draw everything anew and hide
+    /// a missing redraw). An app may capture its own windows without permission.
+    static func screenImage(of window: NSWindow) -> NSBitmapImageRep? {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        let capture = unsafeBitCast(symbol, to: Capture.self)
+        return capture(.null, 8, UInt32(window.windowNumber), 1)
+            .map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }
+    }
+
+    /// Search highlights appear and go away again; the selection becomes the text to find.
+    static func findAndHighlights(model: AppModel, path: String) async {
+        guard let textView = model.editor.textView, let window = textView.window else { return }
+        func shoot(_ step: String) async {
+            try? await Task.sleep(for: .seconds(1))
+            guard let rep = screenImage(of: window) else { print("TEST \(step): no screen image"); return }
+            var hits = 0
+            for y in stride(from: 150, to: rep.pixelsHigh, by: 2) {
+                for x in stride(from: 100, to: rep.pixelsWide * 6 / 10, by: 2) {
+                    guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    if c.redComponent - c.blueComponent > 0.1 { hits += 1 }
+                }
+            }
+            print("TEST \(step): highlighted pixels \(hits)")
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-\(step).png"))
+        }
+        await shoot("start")
+        model.setSearchText("proxy")
+        await shoot("searching")
+        model.setSearchText("")
+        await shoot("cleared")
+
+        // Find bar. The find text is shared by all apps, so put it back afterwards.
+        let shared = NSPasteboard(name: .find)
+        let before = shared.string(forType: .string)
+        defer {
+            shared.clearContents()
+            if let before { shared.setString(before, forType: .string) }
+        }
+        func fields(_ v: NSView) -> [NSTextField] { v.subviews.flatMap { [$0 as? NSTextField].compactMap { $0 } + fields($0) } }
+        func press(_ title: String, _ step: String) async {
+            let items = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
+            guard let menu = items.first(where: { $0.indexOfItem(withTitle: title) >= 0 }) else { print("TEST no menu \(title)"); return }
+            menu.update()
+            menu.performActionForItem(at: menu.indexOfItem(withTitle: title))
+            try? await Task.sleep(for: .seconds(0.8))
+            let texts = fields(textView.enclosingScrollView!.findBarView ?? NSView()).filter { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor }.map(\.stringValue)
+            print("TEST \(step): find bar \(model.editor.isFindBarVisible), fields \(texts), selection \(textView.selectedRange())")
+        }
+        func select(_ text: String) {
+            model.editor.focus()
+            textView.setSelectedRange((textView.string as NSString).range(of: text))
+        }
+        select("server_name")
+        await press("Find…", "find selection")
+        select("listen")
+        await press("Find…", "find another selection, bar open")
+        textView.enclosingScrollView?.isFindBarVisible = false
+        select("proxy")
+        await press("Find and Replace…", "replace selection")
+        print("TEST focus: in note \(model.editor.isInNote), key window \(window.isKeyWindow), responder \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "-")")
+        await press("Find Next", "next match from the find bar")
+        await press("Find Next", "and the next")
+        model.editor.focus()
+        await press("Find Next", "next match from the text")
+        await press("Find Previous", "previous match from the text")
+        await shoot("replace")
+        select("{\n")
+        await press("Find…", "selection over two lines keeps the text")
+        textView.enclosingScrollView?.isFindBarVisible = false
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        model.editor.focus()
+        await press("Find…", "no selection keeps the text")
+        textView.enclosingScrollView?.isFindBarVisible = false
     }
 
     /// Prints the Settings tabs before locking, while locked and after unlocking.

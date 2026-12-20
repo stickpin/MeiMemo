@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- **Find the selected text:** select text in a note and press ⌘F, and the find bar looks for it right away. The new **Find and Replace…** (⌥⌘F) does the same with the replace field open.
+- **⌘G and ⇧⌘G** go through the find bar's matches while it is open, also with the cursor in the find field.
+- **Fixed:** search highlights in the open note could stay after clearing the search, or not appear at all, until you switched notes.
+
 ## 1.0.3
 
 - **Fixed:** the Tags and Password tabs in Settings lost their icon and name while MeiMemo was locked.

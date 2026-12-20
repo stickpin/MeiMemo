@@ -32,6 +32,11 @@ struct MeiMemoApp: App {
         }
     }
 
+    /// ⌘G follows the find bar while it is open in the note, otherwise the search of all notes.
+    private var findsInNote: Bool {
+        model.editor.isInNote && (model.query == nil || model.editor.isFindBarVisible)
+    }
+
     @CommandsBuilder private var commands: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About MeiMemo") { AboutPanel.show() }
@@ -54,18 +59,21 @@ struct MeiMemoApp: App {
         CommandGroup(replacing: .textEditing) {
             Button("Find…") {
                 // ⌘F searches inside the note while typing in it, otherwise all notes.
-                if model.editor.isFocused { model.editor.findBar(.showFindPanel) } else { model.searchField.focus() }
+                if model.editor.isInNote { model.editor.showFind(replace: false) } else { model.searchField.focus() }
             }
             .keyboardShortcut("f")
+            Button("Find and Replace…") { model.editor.showFind(replace: true) }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(model.current == nil)
             Button("Find Next") {
-                if model.editor.isFocused && model.query == nil { model.editor.findBar(.next) } else { model.showMatch(offset: 1) }
+                if findsInNote { model.editor.findBar(.nextMatch) } else { model.showMatch(offset: 1) }
             }
             .keyboardShortcut("g")
             Button("Find Previous") {
-                if model.editor.isFocused && model.query == nil { model.editor.findBar(.previous) } else { model.showMatch(offset: -1) }
+                if findsInNote { model.editor.findBar(.previousMatch) } else { model.showMatch(offset: -1) }
             }
             .keyboardShortcut("g", modifiers: [.command, .shift])
-            Button("Use Selection for Find") { model.editor.findBar(.setFindString) }
+            Button("Use Selection for Find") { model.editor.findBar(.setSearchString) }
                 .keyboardShortcut("e")
             Divider()
             Button("Search All Notes") { model.searchField.focus() }

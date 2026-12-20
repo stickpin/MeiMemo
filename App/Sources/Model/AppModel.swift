@@ -504,12 +504,32 @@ final class EditorBridge {
         textView.showFindIndicator(for: range)
     }
 
-    /// Standard find bar actions (Find…, Find Next, …), by `NSFindPanelAction` tag.
-    func findBar(_ action: NSFindPanelAction) {
+    /// The editor or its find bar has the keyboard.
+    var isInNote: Bool {
+        guard let textView, let scrollView = textView.enclosingScrollView,
+              let responder = textView.window?.firstResponder as? NSView else { return false }
+        return responder.isDescendant(of: scrollView)
+    }
+
+    var isFindBarVisible: Bool { textView?.enclosingScrollView?.isFindBarVisible ?? false }
+
+    /// Opens the find bar, looking for the selected text if there is any (within one line).
+    /// With the cursor in the find bar itself, what was typed there stays.
+    func showFind(replace: Bool) {
+        guard let textView else { return }
+        let selected = (textView.string as NSString).substring(with: textView.selectedRange())
+        if !selected.isEmpty, !selected.contains(where: \.isNewline), isFocused || !isInNote {
+            findBar(.setSearchString)
+        }
+        findBar(replace ? .showReplaceInterface : .showFindInterface)
+    }
+
+    /// Standard find bar actions (Find Next, …).
+    func findBar(_ action: NSTextFinder.Action) {
         guard let textView else { return }
         let item = NSMenuItem()
-        item.tag = Int(action.rawValue)
-        textView.performFindPanelAction(item)
+        item.tag = action.rawValue
+        textView.performTextFinderAction(item)
     }
 }
 

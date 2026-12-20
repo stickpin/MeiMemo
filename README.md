@@ -107,7 +107,8 @@ same 52 px stroke and blue → red gradient as the other apps. `Design/AppIcon.s
 |---|---|
 | ⌘N | New note |
 | ⌘K | Search all notes |
-| ⌘F | Find in the note while typing in it; otherwise search all notes |
+| ⌘F | Find in the note while typing in it, starting with the selected text; otherwise search all notes |
+| ⌥⌘F | Find and replace in the note, starting with the selected text |
 | ↑ / ↓ in search | Move through the results |
 | Return in search | Open the note at its first match |
 | Esc in search | Clear the search |
