@@ -5,6 +5,7 @@
 - **New find and replace bar** in MeiMemo's own look: both fields lined up under the note title, every match highlighted with a count ("2 of 4"), and switches for upper and lower case (Aa), whole words (W) and regular expressions (.*). Return and ⇧Return go through the matches, Esc closes the bar, and Replace All is a single step for ⌘Z.
 - **Find the selected text:** select text in a note and press ⌘F, and the find bar looks for it right away. The new **Find and Replace…** (⌥⌘F) does the same with the replace field open.
 - **⌘G and ⇧⌘G** go through the find bar's matches while it is open, also with the cursor in the find field.
+- **⌘⌫ in the find bar** clears the field, as in any text field. Everywhere else it still deletes the note, after asking.
 - **Fixed:** search highlights in the open note could stay after clearing the search, or not appear at all, until you switched notes.
 - **Fixed:** text changed back with ⌘Z was not always saved, so the undone version could return later.
 
