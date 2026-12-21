@@ -4,8 +4,14 @@
 
 <h1 align="center">MeiMemo</h1>
 
-<p align="center">A store for temporary notes on macOS, with instant search across all of them at once.
-It replaces a Sublime Text window with fifty open tabs.</p>
+<div align="center">
+  
+![Version](https://img.shields.io/github/v/release/stickpin/MeiMemo)
+![Downloads](https://img.shields.io/github/downloads/stickpin/MeiMemo/total)
+
+</div>
+
+<p align="center">A store for temporary notes on macOS, with instant search across all of them at once.</p>
 
 <p align="center">
   <img src="Design/screenshot-dark.png" width="760" alt="MeiMemo in dark mode, searching for proxy">
