@@ -33,8 +33,8 @@ targets:
       properties:
         CFBundleName: MeiMemo
         CFBundleDisplayName: MeiMemo
-        CFBundleShortVersionString: "1.0.5"
-        CFBundleVersion: "6"
+        CFBundleShortVersionString: "1.0.6"
+        CFBundleVersion: "7"
         LSMinimumSystemVersion: "14.0"
         # Draws the chosen App icon in the Dock while MeiMemo is closed.
         NSDockTilePlugIn: MeiMemoDockTile.docktileplugin

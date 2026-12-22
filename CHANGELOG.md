@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.6
 
 - **App icon setting also while MeiMemo is closed:** if MeiMemo is kept in the Dock, the Dock shows the chosen icon (Automatic, Light or Dark) also when MeiMemo isn't running. Finder still shows the icon macOS chooses.
 
