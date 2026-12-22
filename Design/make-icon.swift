@@ -1,87 +1,127 @@
-// Renders the MeiMemo app icon into the asset catalog.
-// Usage, from the repo root: swift Design/make-icon.swift [output.appiconset] [full-1024.png]
+// Draws MeiMemo's app icon, in the same way as MeiSound's.
+// Usage, from the repo root: swift Design/make-icon.swift
 //
-// Mei icon language: icon-base.png is the tile MeiRadio, MeiSound and MeiConnect share
-// (background and "MEI" text, pixel for pixel). This draws MeiMemo's symbol, a stack of notes,
-// onto it in the same box (x 258…765, y 325…744, y up), stroke width (52 px) and
-// blue → red gradient (#5794F7 at x 284, #AF75B0 at 512, #F9585F at 740) as the other apps.
-// Design/AppIcon.svg is the same drawing as a vector master.
+// Writes:
+// - App/Resources/AppIcon.icon: an Icon Composer document with a light and a dark background and
+//   the symbol on top. macOS picks the background to match Light or Dark Mode (Dock, Finder,
+//   Launchpad); the build compiles it with actool, which also makes AppIcon.icns for older macOS.
+// - App/Resources/AppIconLight.png and AppIconDark.png: the finished icons, for the "App icon"
+//   setting, which can fix the Dock and About icon to one of them while MeiMemo runs.
+// - Design/icon-light.png and icon-dark.png: 256 px copies for the README.
+//
+// Mei icon language, as in MeiSound: no text, the symbol about 600 of 1024 px wide and centred,
+// blue → purple → red gradient (#5794F7, #AF75B0, #F9585F) across it, MeiSound's tile colours.
 import AppKit
 
-let args = CommandLine.arguments
-let out = URL(fileURLWithPath: args.count > 1 ? args[1] : "App/Resources/Assets.xcassets/AppIcon.appiconset")
-let here = URL(fileURLWithPath: args[0]).deletingLastPathComponent()
-guard let base = NSImage(contentsOf: here.appendingPathComponent("icon-base.png")) else {
-    fatalError("icon-base.png not found next to make-icon.swift")
-}
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let doc = root.appendingPathComponent("App/Resources/AppIcon.icon")
+let assets = doc.appendingPathComponent("Assets")
+try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
 
 func srgb(_ hex: UInt32) -> NSColor {
     NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
 }
 
-// The glyph is drawn in a 256-unit design space (y down). Its stroked bounding box is
-// x 62.5…193.5, y 60.5…181.5 (stroke 15), centre (128, 121). It is scaled so that box has the
-// height of the shared symbol box (419 px), which also makes the stroke 52 px like the others.
-let scale: CGFloat = 419 / 121
-let centre = CGPoint(x: 511.5, y: 534.5)   // centre of the shared symbol box, y up
+/// Draws into a px × px sRGB bitmap whose drawing space is 1024 × 1024, y up.
+func png(_ px: Int, to url: URL, _ draw: () -> Void) throws {
+    let cg = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    cg.interpolationQuality = .high
+    cg.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: false)
+    draw()
+    NSGraphicsContext.restoreGraphicsState()
+    try NSBitmapImageRep(cgImage: cg.makeImage()!).representation(using: .png, properties: [:])!.write(to: url)
+}
 
-func glyph(strokeUnits: CGFloat) -> CGPath {
-    let back = CGMutablePath()          // back card, an open L behind the front card
+/// The stack of notes: a back card (an open L behind), a front card and two lines, drawn in a
+/// 256-unit design space (y down) with a 15-unit round stroke, merged into one filled shape.
+func notes() -> CGPath {
+    let back = CGMutablePath()
     back.move(to: CGPoint(x: 92, y: 80))
     back.addArc(tangent1End: CGPoint(x: 92, y: 68), tangent2End: CGPoint(x: 186, y: 68), radius: 10)
     back.addArc(tangent1End: CGPoint(x: 186, y: 68), tangent2End: CGPoint(x: 186, y: 152), radius: 10)
     back.addArc(tangent1End: CGPoint(x: 186, y: 152), tangent2End: CGPoint(x: 92, y: 152), radius: 10)
     back.addLine(to: CGPoint(x: 174, y: 152))
-    let front = CGPath(roundedRect: CGRect(x: 70, y: 92, width: 100, height: 82),
-                       cornerWidth: 12, cornerHeight: 12, transform: nil)
+    let front = CGPath(roundedRect: CGRect(x: 70, y: 92, width: 100, height: 82), cornerWidth: 12, cornerHeight: 12, transform: nil)
     let lines = CGMutablePath()
     lines.move(to: CGPoint(x: 90, y: 120)); lines.addLine(to: CGPoint(x: 150, y: 120))
     lines.move(to: CGPoint(x: 90, y: 146)); lines.addLine(to: CGPoint(x: 132, y: 146))
-
-    func stroked(_ p: CGPath) -> CGPath {
-        p.copy(strokingWithWidth: strokeUnits, lineCap: .round, lineJoin: .round, miterLimit: 10)
-    }
-    let shape = stroked(back).union(stroked(front)).union(stroked(lines))
-    var t = CGAffineTransform(a: scale, b: 0, c: 0, d: -scale,
-                              tx: centre.x - 128 * scale, ty: centre.y + 121 * scale)
-    return shape.copy(using: &t)!
+    func stroked(_ p: CGPath) -> CGPath { p.copy(strokingWithWidth: 15, lineCap: .round, lineJoin: .round, miterLimit: 10) }
+    return stroked(back).union(stroked(front)).union(stroked(lines))
 }
 
-/// Up to 32 px the strokes are heavier so the stack stays readable.
-func symbol(small: Bool) -> CGPath { glyph(strokeUnits: small ? 19 : 15) }
-
-func render(_ px: Int) -> Data {
-    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
-                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                               colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        .retagging(with: .sRGB)!
-    rep.size = NSSize(width: px, height: px)
-    let context = NSGraphicsContext(bitmapImageRep: rep)!
+/// The symbol in a 1024 layer that stands for the whole tile: 67% of its height, centred, which
+/// gives the same footprint as MeiSound's speaker.
+func drawSymbol(in tile: CGRect) {
+    let shape = notes()
+    let b = shape.boundingBoxOfPath, s = tile.height * 0.67 / b.height
+    var t = CGAffineTransform(a: s, b: 0, c: 0, d: -s, tx: tile.midX - b.midX * s, ty: tile.midY + b.midY * s)
+    let path = NSBezierPath(cgPath: shape.copy(using: &t)!)
     NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    context.imageInterpolation = .high
-    context.cgContext.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
-    base.draw(in: CGRect(x: 0, y: 0, width: 1024, height: 1024))
-    NSBezierPath(cgPath: symbol(small: px <= 32)).addClip()
-    NSGradient(colorsAndLocations: (srgb(0x5794F7), 0), (srgb(0xAF75B0), 0.5), (srgb(0xF9585F), 1))!
-        .draw(from: NSPoint(x: 284, y: 0), to: NSPoint(x: 740, y: 0),
+    path.addClip()
+    NSGradient(colors: [srgb(0x5794F7), srgb(0xAF75B0), srgb(0xF9585F)], atLocations: [0, 0.5, 1], colorSpace: .sRGB)!
+        .draw(from: NSPoint(x: path.bounds.minX - 8, y: 0), to: NSPoint(x: path.bounds.maxX + 8, y: 0),
               options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation])
     NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])!
 }
 
-try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-var images: [[String: String]] = []
-for size in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
-        let name = "icon_\(size)x\(size)\(scale == 2 ? "@2x" : "").png"
-        try render(size * scale).write(to: out.appendingPathComponent(name))
-        images.append(["idiom": "mac", "size": "\(size)x\(size)", "scale": "\(scale)x", "filename": name])
+let full = CGRect(x: 0, y: 0, width: 1024, height: 1024)
+func gradient(_ top: UInt32, _ bottom: UInt32) -> NSGradient {
+    NSGradient(colors: [srgb(top), srgb(bottom)], atLocations: [0, 1], colorSpace: .sRGB)!
+}
+
+// Icon Composer layers (MeiSound's backgrounds, top → bottom).
+try png(1024, to: assets.appendingPathComponent("bg-light.png")) { gradient(0xFBFBFC, 0xE4E4E9).draw(in: full, angle: -90) }
+try png(1024, to: assets.appendingPathComponent("bg-dark.png")) { gradient(0x383942, 0x1B1B21).draw(in: full, angle: -90) }
+try png(1024, to: assets.appendingPathComponent("symbol.png")) { drawSymbol(in: full) }
+let json = """
+{
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : false, "image-name" : "symbol.png", "name" : "symbol" },
+        {
+          "glass" : false,
+          "image-name-specializations" : [
+            { "value" : "bg-light.png" },
+            { "appearance" : "dark", "value" : "bg-dark.png" }
+          ],
+          "name" : "background"
+        }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
+
+"""
+try json.write(to: doc.appendingPathComponent("icon.json"), atomically: true, encoding: .utf8)
+
+// Finished icons as macOS shows them: the tile at 824 px in the 1024 canvas. The tile colours
+// are the ones macOS renders from the layers above (it darkens the dark one a little).
+func finished(_ px: Int, light: Bool, to url: URL) throws {
+    try png(px, to: url) {
+        let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
+        let shape = NSBezierPath(roundedRect: tile, xRadius: 185, yRadius: 185)
+        NSGraphicsContext.saveGraphicsState()
+        shape.addClip()
+        (light ? gradient(0xFBFBFC, 0xE4E4E9) : gradient(0x2B2B33, 0x141418)).draw(in: tile, angle: -90)
+        drawSymbol(in: tile)
+        NSGraphicsContext.restoreGraphicsState()
+        (light ? NSColor(white: 0, alpha: 0.10) : NSColor(white: 1, alpha: 0.14)).setStroke()
+        shape.lineWidth = 2
+        shape.stroke()
     }
 }
-let contents: [String: Any] = ["images": images, "info": ["author": "xcode", "version": 1]]
-try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .sortedKeys])
-    .write(to: out.appendingPathComponent("Contents.json"))
-if args.count > 2 { try render(1024).write(to: URL(fileURLWithPath: args[2])) }
-print("Wrote \(out.path)")
+for light in [true, false] {
+    let name = light ? "Light" : "Dark"
+    try finished(1024, light: light, to: root.appendingPathComponent("App/Resources/AppIcon\(name).png"))
+    try finished(256, light: light, to: root.appendingPathComponent("Design/icon-\(name.lowercased()).png"))
+}
+print("Wrote \(doc.path), the finished icons and the README pictures")

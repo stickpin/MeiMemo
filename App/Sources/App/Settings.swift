@@ -21,7 +21,47 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// Which app icon the Dock and the About window show while MeiMemo runs. Automatic leaves it to
+/// macOS, which shows the light or dark icon to match Light or Dark Mode (also in Finder).
+enum AppIconStyle: String, CaseIterable, Identifiable {
+    case automatic, light, dark
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    @MainActor func apply() {
+        switch self {
+        case .automatic: NSApp.applicationIconImage = nil
+        case .light: NSApp.applicationIconImage = NSImage(named: "AppIconLight")
+        case .dark: NSApp.applicationIconImage = NSImage(named: "AppIconDark")
+        }
+    }
+
+    @MainActor static var saved: AppIconStyle {
+        AppIconStyle(rawValue: UserDefaults.standard.string(forKey: SettingsKey.appIcon) ?? "") ?? .automatic
+    }
+
+    @MainActor static func applySaved() { saved.apply() }
+
+    /// The icon MeiMemo shows in its own windows (About, lock screen). With Automatic it matches
+    /// MeiMemo's appearance: the icon macOS hands to the app itself is always the light one.
+    @MainActor static var shown: NSImage {
+        let dark = switch saved {
+        case .automatic: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        case .light: false
+        case .dark: true
+        }
+        return NSImage(named: dark ? "AppIconDark" : "AppIconLight") ?? NSApp.applicationIconImage
+    }
+}
+
 enum SettingsKey {
+    static let appIcon = "appIcon"
     static let appearance = "appearance"
     static let fontName = "editorFontName"
     static let fontSize = "editorFontSize"
@@ -97,6 +137,7 @@ extension View {
 
 struct GeneralSettings: View {
     @AppStorage(SettingsKey.appearance) private var appearance = AppAppearance.system
+    @AppStorage(SettingsKey.appIcon) private var appIcon = AppIconStyle.automatic
     @AppStorage(SettingsKey.fontName) private var fontName = EditorFont.defaultName
     @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
     private let families = EditorFont.monospacedFamilies
@@ -108,6 +149,12 @@ struct GeneralSettings: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: appearance) { _, new in new.apply() }
+
+            Picker("App icon:", selection: $appIcon) {
+                ForEach(AppIconStyle.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: appIcon) { _, new in new.apply() }
 
             Picker("Editor font:", selection: Binding(
                 get: { EditorFont.font(name: fontName, size: 12).familyName ?? fontName },

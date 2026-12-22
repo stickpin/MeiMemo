@@ -39,6 +39,29 @@ enum DebugSnapshot {
         if let pw = defaults.string(forKey: "testSettingsLock") {
             await settingsTabsAcrossLock(password: pw, model: model, path: path)
         }
+        if defaults.bool(forKey: "testAppIcon") {
+            let saved = UserDefaults.standard.string(forKey: SettingsKey.appIcon)
+            for style in AppIconStyle.allCases + [.automatic] {
+                style.apply()
+                UserDefaults.standard.set(style.rawValue, forKey: SettingsKey.appIcon)
+                let image = AppIconStyle.shown
+                // Drawn as the app's own windows would draw it, in the app's appearance.
+                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 256, pixelsHigh: 256, bitsPerSample: 8, samplesPerPixel: 4,
+                                           hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+                NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = rep.map { NSGraphicsContext(bitmapImageRep: $0)! }
+                    image.draw(in: NSRect(x: 0, y: 0, width: 256, height: 256))
+                    NSGraphicsContext.restoreGraphicsState()
+                }
+                let tile = rep?.colorAt(x: (rep?.pixelsWide ?? 0) / 2, y: (rep?.pixelsHigh ?? 0) * 15 / 100)
+                print("TEST app icon \(style.rawValue) in \(NSApp.effectiveAppearance.name.rawValue): \(Int(image.size.width)) pt, tile top \(tile.map { String(format: "%.2f", $0.brightnessComponent) } ?? "-")")
+                if let png = rep?.representation(using: .png, properties: [:]) {
+                    try? png.write(to: URL(fileURLWithPath: path + "-icon-\(style.rawValue).png"))
+                }
+            }
+            UserDefaults.standard.set(saved, forKey: SettingsKey.appIcon)
+        }
         if defaults.bool(forKey: "testSettingsSizes") {
             if let appMenu = NSApp.mainMenu?.items.first?.submenu,
                let index = appMenu.items.firstIndex(where: { $0.title.hasPrefix("Settings") }) {

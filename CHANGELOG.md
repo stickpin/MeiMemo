@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **New app icon, in light and dark:** the stack of notes is bigger and the MEI text is gone, as in MeiSound. macOS shows the light or dark icon to match Light or Dark Mode, in the Dock, Finder and Launchpad.
+- **App icon setting** (Settings → General): Automatic follows macOS; Light or Dark keeps the Dock and About icon in that version while MeiMemo runs.
+
 ## 1.0.4
 
 - **New find and replace bar** in MeiMemo's own look: both fields lined up under the note title, every match highlighted with a count ("2 of 4"), and switches for upper and lower case (Aa), whole words (W) and regular expressions (.*). Return and ⇧Return go through the matches, Esc closes the bar, and Replace All is a single step for ⌘Z.

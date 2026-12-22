@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="App/Resources/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" height="128" alt="MeiMemo icon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Design/icon-dark.png">
+    <img src="Design/icon-light.png" width="128" height="128" alt="MeiMemo icon">
+  </picture>
 </p>
 
 <h1 align="center">MeiMemo</h1>
@@ -72,10 +75,12 @@ they have a password).
 
 ### App icon
 
-`Design/make-icon.swift` draws the stack-of-notes glyph onto `Design/icon-base.png`, the tile and
-"MEI" text shared with MeiRadio, MeiSound and MeiConnect, and writes every size into the asset
-catalog. The glyph fills the same symbol box (x 258…765, y 325…744 on the 1024 px canvas) with the
-same 52 px stroke and blue → red gradient as the other apps. `Design/AppIcon.svg` is the vector master.
+`swift Design/make-icon.swift` (from the repo root) draws the icon the same way as MeiSound's: an
+Icon Composer document, `App/Resources/AppIcon.icon`, with a light and a dark background and the
+stack-of-notes symbol on top, in the blue → red gradient of the other Mei apps. macOS shows the
+light or dark icon to match Light or Dark Mode; Xcode compiles it (with an `.icns` for older macOS).
+The script also writes the finished light and dark icons (`App/Resources/AppIconLight.png`,
+`AppIconDark.png`) for the **App icon** setting, and the README pictures in `Design/`.
 
 ## Features
 
