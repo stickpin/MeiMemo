@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **App icon setting also while MeiMemo is closed:** if MeiMemo is kept in the Dock, the Dock shows the chosen icon (Automatic, Light or Dark) also when MeiMemo isn't running. Finder still shows the icon macOS chooses.
+
 ## 1.0.5
 
 - **New app icon, in light and dark:** the stack of notes is bigger and the MEI text is gone, as in MeiSound. macOS shows the light or dark icon to match Light or Dark Mode, in the Dock, Finder and Launchpad.

@@ -21,8 +21,8 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which app icon the Dock and the About window show while MeiMemo runs. Automatic leaves it to
-/// macOS, which shows the light or dark icon to match Light or Dark Mode (also in Finder).
+/// Which app icon the Dock and the About window show. While MeiMemo is closed, the Dock tile
+/// plug-in (DockTile/) shows the same one in the Dock; Finder shows the icon macOS chooses.
 enum AppIconStyle: String, CaseIterable, Identifiable {
     case automatic, light, dark
     var id: String { rawValue }
@@ -40,6 +40,9 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
         case .light: NSApp.applicationIconImage = NSImage(named: "AppIconLight")
         case .dark: NSApp.applicationIconImage = NSImage(named: "AppIconDark")
         }
+        // The Dock tile plug-in draws the closed app's Dock icon from the same setting.
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("app.meimemo.MeiMemo.appIconChanged"), object: nil, deliverImmediately: true)
     }
 
     @MainActor static var saved: AppIconStyle {
