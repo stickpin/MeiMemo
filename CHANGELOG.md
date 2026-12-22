@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.5
 
 - **New app icon, in light and dark:** the stack of notes is bigger and the MEI text is gone, as in MeiSound. macOS shows the light or dark icon to match Light or Dark Mode, in the Dock, Finder and Launchpad.
 - **App icon setting** (Settings → General): Automatic follows macOS; Light or Dark keeps the Dock and About icon in that version while MeiMemo runs.
+- **Updates itself:** MeiMemo looks for a new version once a day and installs it when you agree (Install and Reopen). Check right away with MeiMemo > Check for Updates…; the daily check can be turned off there or in Settings → General. Install this version by hand once; later versions can then be installed from the app.
 
 ## 1.0.4
 

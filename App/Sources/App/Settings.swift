@@ -138,6 +138,7 @@ extension View {
 struct GeneralSettings: View {
     @AppStorage(SettingsKey.appearance) private var appearance = AppAppearance.system
     @AppStorage(SettingsKey.appIcon) private var appIcon = AppIconStyle.automatic
+    @AppStorage(Updater.automaticKey) private var checkForUpdates = true
     @AppStorage(SettingsKey.fontName) private var fontName = EditorFont.defaultName
     @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
     private let families = EditorFont.monospacedFamilies
@@ -155,6 +156,14 @@ struct GeneralSettings: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: appIcon) { _, new in new.apply() }
+
+            LabeledContent("Updates:") {
+                HStack {
+                    Toggle("Check automatically", isOn: $checkForUpdates)
+                    Spacer()
+                    Button("Check Now") { Updater.shared.check() }
+                }
+            }
 
             Picker("Editor font:", selection: Binding(
                 get: { EditorFont.font(name: fontName, size: 12).familyName ?? fontName },

@@ -35,12 +35,20 @@ refuses to open a downloaded copy, remove the download mark once:
 xattr -dr com.apple.quarantine /Applications/MeiMemo.app
 ```
 
+**Updates:** from 1.0.5 on, MeiMemo looks for a new version once a day and installs it when you
+agree (Install and Reopen; the open note is saved first). MeiMemo > Check for Updates… looks right
+away. The daily check can be turned off in that menu or in Settings → General. Updates come over
+HTTPS from the Mei apps' own update server, not from GitHub, and are only used when the download
+matches the size and SHA-256 in `latest.json` and is a validly signed MeiMemo of that version.
+
 ## Making a release
 
 Set `CFBundleShortVersionString` in `project.yml`, add a section for the version to `CHANGELOG.md`,
 and run `scripts/release.sh`. It builds for Apple silicon and Intel and writes
-`build/release/<version>/MeiMemo-<version>.zip` and the release notes. Then tag `v<version>` and
-create the GitHub release "MeiMemo <version>" with the zip and those notes.
+`build/release/<version>/MeiMemo-<version>.zip`, the release notes and `latest.json`. Then tag
+`v<version>` and create the GitHub release "MeiMemo <version>" with the zip and those notes. For
+the update server, upload the zip to `https://meiapps.s3.eu-central-1.amazonaws.com/meimemo/` first,
+then `latest.json`: installed copies see the new version as soon as `latest.json` is there.
 
 ## Building and installing
 
@@ -72,6 +80,10 @@ they have a password).
 - `-snapshotPath out.png [-demoSearch text] [-snapshotQuit YES]`: renders the window into a PNG.
 - `-testUnlock`, `-testSetPassword`, `-testChangePassword old:new`, `-testJoin`: scripted password
   steps for testing sync between two databases.
+- `-updateServer http://127.0.0.1:port/`: look for updates on a local server. With `-snapshotPath`,
+  `-testUpdate YES [-testUpdateInstall YES]` checks, saves a picture of the update window and
+  installs. A Debug copy reopens after an update with the same arguments, so it stays on its test
+  database.
 
 ### App icon
 
@@ -141,3 +153,4 @@ The script also writes the finished light and dark icons (`App/Resources/AppIcon
 - `App/Sources/Model`: `Note`, `Tag`, `SearchQuery`, `AppModel` (window state, autosave), `Importer`.
 - `App/Sources/Editor`: the NSTextView (TextKit 2) wrapper, line-number gutter, match highlights.
 - `App/Sources/Views`: SwiftUI views (title bar, lock screen, editor pane, list pane, search field).
+- `App/Sources/App/Updater.swift` and `Model/UpdateInfo.swift`: updates, as in MeiRadio.

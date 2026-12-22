@@ -39,6 +39,25 @@ enum DebugSnapshot {
         if let pw = defaults.string(forKey: "testSettingsLock") {
             await settingsTabsAcrossLock(password: pw, model: model, path: path)
         }
+        // `-updateServer http://127.0.0.1:port/ -testUpdate YES` checks, shows the window, then installs.
+        if defaults.bool(forKey: "testUpdate") {
+            let updater = Updater.shared
+            print("TEST update: running version \(Updater.currentVersion) from \(Bundle.main.bundlePath)")
+            updater.check()
+            for _ in 0..<40 where updater.phase == .checking { try? await Task.sleep(for: .seconds(0.25)) }
+            print("TEST update phase: \(updater.phase)")
+            try? await Task.sleep(for: .seconds(0.5))
+            print("TEST update window in \(NSApp.effectiveAppearance.name.rawValue), icon style \(AppIconStyle.saved.rawValue), shown dark: \(AppIconStyle.shown.name() ?? "?")")
+            if let window = updater.window, let view = window.contentView?.superview,
+               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-update.png"))
+            }
+            if case .available(let info) = updater.phase, defaults.bool(forKey: "testUpdateInstall") {
+                updater.startDownload(info)
+                for _ in 0..<80 { try? await Task.sleep(for: .seconds(0.25)); print("TEST update phase: \(updater.phase)") }
+            }
+        }
         if defaults.bool(forKey: "testAppIcon") {
             let saved = UserDefaults.standard.string(forKey: SettingsKey.appIcon)
             for style in AppIconStyle.allCases + [.automatic] {

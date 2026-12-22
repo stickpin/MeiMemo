@@ -29,8 +29,8 @@ targets:
       properties:
         CFBundleName: MeiMemo
         CFBundleDisplayName: MeiMemo
-        CFBundleShortVersionString: "1.0.4"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "1.0.5"
+        CFBundleVersion: "6"
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "Copyright © 2026 Jacob Berelman.\nAll rights reserved."
         LSApplicationCategoryType: public.app-category.productivity

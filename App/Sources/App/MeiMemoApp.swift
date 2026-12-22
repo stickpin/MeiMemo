@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct MeiMemoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @AppStorage(Updater.automaticKey) private var checkForUpdates = true
     @State private var model: AppModel
     @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
 
@@ -40,6 +41,8 @@ struct MeiMemoApp: App {
     @CommandsBuilder private var commands: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About MeiMemo") { AboutPanel.show() }
+            Button("Check for Updates…") { Updater.shared.check() }
+            Toggle("Check for Updates Automatically", isOn: $checkForUpdates)
         }
         CommandGroup(after: .appSettings) {
             Button("Lock MeiMemo") { model.lockNow() }
@@ -126,6 +129,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let raw = UserDefaults.standard.string(forKey: SettingsKey.appearance) ?? AppAppearance.system.rawValue
         (AppAppearance(rawValue: raw) ?? .system).apply()
         AppIconStyle.applySaved()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Updater.shared.startBackgroundChecks()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
