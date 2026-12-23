@@ -6,16 +6,15 @@ struct LockView: View {
     @State private var password = ""
     @State private var error: String?
     @State private var working = false
-    // Both make the icon below redraw when the appearance or the App icon setting changes.
+    // Redraws the icon below when the appearance changes.
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(SettingsKey.appIcon) private var appIcon = AppIconStyle.automatic
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(nsImage: AppIconStyle.shown)
+            Image(nsImage: AppIcon.image)
                 .resizable()
                 .frame(width: 96, height: 96)
-                .id("\(colorScheme)-\(appIcon.rawValue)")
+                .id(colorScheme)
             Text("MeiMemo is locked")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color(Theme.primaryText))

@@ -47,7 +47,6 @@ enum DebugSnapshot {
             for _ in 0..<40 where updater.phase == .checking { try? await Task.sleep(for: .seconds(0.25)) }
             print("TEST update phase: \(updater.phase)")
             try? await Task.sleep(for: .seconds(0.5))
-            print("TEST update window in \(NSApp.effectiveAppearance.name.rawValue), icon style \(AppIconStyle.saved.rawValue), shown dark: \(AppIconStyle.shown.name() ?? "?")")
             if let window = updater.window, let view = window.contentView?.superview,
                let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: rep)
@@ -59,27 +58,12 @@ enum DebugSnapshot {
             }
         }
         if defaults.bool(forKey: "testAppIcon") {
-            let saved = UserDefaults.standard.string(forKey: SettingsKey.appIcon)
-            for style in AppIconStyle.allCases + [.automatic] {
-                style.apply()
-                UserDefaults.standard.set(style.rawValue, forKey: SettingsKey.appIcon)
-                let image = AppIconStyle.shown
-                // Drawn as the app's own windows would draw it, in the app's appearance.
-                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 256, pixelsHigh: 256, bitsPerSample: 8, samplesPerPixel: 4,
-                                           hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-                NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
-                    NSGraphicsContext.saveGraphicsState()
-                    NSGraphicsContext.current = rep.map { NSGraphicsContext(bitmapImageRep: $0)! }
-                    image.draw(in: NSRect(x: 0, y: 0, width: 256, height: 256))
-                    NSGraphicsContext.restoreGraphicsState()
-                }
-                let tile = rep?.colorAt(x: (rep?.pixelsWide ?? 0) / 2, y: (rep?.pixelsHigh ?? 0) * 15 / 100)
-                print("TEST app icon \(style.rawValue) in \(NSApp.effectiveAppearance.name.rawValue): \(Int(image.size.width)) pt, tile top \(tile.map { String(format: "%.2f", $0.brightnessComponent) } ?? "-")")
-                if let png = rep?.representation(using: .png, properties: [:]) {
-                    try? png.write(to: URL(fileURLWithPath: path + "-icon-\(style.rawValue).png"))
-                }
+            let image = AppIcon.image
+            print("TEST app icon: \(Int(image.size.width)) pt, \(image.representations.count) sizes")
+            if let rep = NSBitmapImageRep(data: image.tiffRepresentation ?? Data()),
+               let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: path + "-icon.png"))
             }
-            UserDefaults.standard.set(saved, forKey: SettingsKey.appIcon)
         }
         if defaults.bool(forKey: "testSettingsSizes") {
             if let appMenu = NSApp.mainMenu?.items.first?.submenu,

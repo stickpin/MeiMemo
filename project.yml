@@ -18,10 +18,6 @@ targets:
       - App/Resources
     dependencies:
       - package: GRDB
-      - target: MeiMemoDockTile
-        embed: true
-        copy:
-          destination: plugins
     entitlements:
       path: App/MeiMemo.entitlements
       properties:
@@ -36,8 +32,6 @@ targets:
         CFBundleShortVersionString: "1.0.6"
         CFBundleVersion: "7"
         LSMinimumSystemVersion: "14.0"
-        # Draws the chosen App icon in the Dock while MeiMemo is closed.
-        NSDockTilePlugIn: MeiMemoDockTile.docktileplugin
         NSHumanReadableCopyright: "Copyright © 2026 Jacob Berelman.\nAll rights reserved."
         LSApplicationCategoryType: public.app-category.productivity
         NSFaceIDUsageDescription: MeiMemo uses Touch ID to unlock your notes.
@@ -54,32 +48,6 @@ targets:
         DEVELOPMENT_TEAM: ""
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  MeiMemoDockTile:
-    type: bundle
-    platform: macOS
-    sources:
-      - path: DockTile
-        excludes: [Info.plist]
-      # The same finished icons the app uses (written by Design/make-icon.swift).
-      - App/Resources/AppIconLight.png
-      - App/Resources/AppIconDark.png
-    info:
-      path: DockTile/Info.plist
-      properties:
-        CFBundleName: MeiMemoDockTile
-        NSPrincipalClass: MeiMemoDockTilePlugIn
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.meimemo.MeiMemo.DockTile
-        PRODUCT_NAME: MeiMemoDockTile
-        WRAPPER_EXTENSION: docktileplugin
-        SWIFT_VERSION: "5.0"
-        MACOSX_DEPLOYMENT_TARGET: "14.0"
-        ENABLE_HARDENED_RUNTIME: YES
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
-        DEVELOPMENT_TEAM: ""
-        GENERATE_INFOPLIST_FILE: NO
 schemes:
   MeiMemo:
     build:

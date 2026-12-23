@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The app icon follows macOS's Icon & widget style** (System Settings → Appearance: Default, Dark, Clear or Tinted), in the Dock, Finder, the app switcher and MeiMemo's own About, update and lock windows. The App icon setting and the Dock plug-in from 1.0.6 are gone; macOS before 26 shows the light icon.
+
 ## 1.0.6
 
 - **App icon setting also while MeiMemo is closed:** if MeiMemo is kept in the Dock, the Dock shows the chosen icon (Automatic, Light or Dark) also when MeiMemo isn't running. Finder still shows the icon macOS chooses.

@@ -3,10 +3,9 @@
 //
 // Writes:
 // - App/Resources/AppIcon.icon: an Icon Composer document with a light and a dark background and
-//   the symbol on top. macOS picks the background to match Light or Dark Mode (Dock, Finder,
-//   Launchpad); the build compiles it with actool, which also makes AppIcon.icns for older macOS.
-// - App/Resources/AppIconLight.png and AppIconDark.png: the finished icons, for the "App icon"
-//   setting, which can fix the Dock and About icon to one of them while MeiMemo runs.
+//   the symbol as its own layer on top. macOS draws it in the "Icon & widget style" of System
+//   Settings > Appearance (Default, Dark, Clear or Tinted) in Finder, the Dock and everywhere
+//   else; the build compiles it with actool, which also makes AppIcon.icns (light) for older macOS.
 // - Design/icon-light.png and icon-dark.png: 256 px copies for the README.
 //
 // Mei icon language, as in MeiSound: no text, the symbol about 600 of 1024 px wide and centred,
@@ -121,7 +120,6 @@ func finished(_ px: Int, light: Bool, to url: URL) throws {
 }
 for light in [true, false] {
     let name = light ? "Light" : "Dark"
-    try finished(1024, light: light, to: root.appendingPathComponent("App/Resources/AppIcon\(name).png"))
     try finished(256, light: light, to: root.appendingPathComponent("Design/icon-\(name.lowercased()).png"))
 }
-print("Wrote \(doc.path), the finished icons and the README pictures")
+print("Wrote \(doc.path) and the README pictures")

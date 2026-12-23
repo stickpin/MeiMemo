@@ -21,50 +21,16 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which app icon the Dock and the About window show. While MeiMemo is closed, the Dock tile
-/// plug-in (DockTile/) shows the same one in the Dock; Finder shows the icon macOS chooses.
-enum AppIconStyle: String, CaseIterable, Identifiable {
-    case automatic, light, dark
-    var id: String { rawValue }
-    var name: String {
-        switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
-        case .dark: "Dark"
-        }
-    }
-
-    @MainActor func apply() {
-        switch self {
-        case .automatic: NSApp.applicationIconImage = nil
-        case .light: NSApp.applicationIconImage = NSImage(named: "AppIconLight")
-        case .dark: NSApp.applicationIconImage = NSImage(named: "AppIconDark")
-        }
-        // The Dock tile plug-in draws the closed app's Dock icon from the same setting.
-        DistributedNotificationCenter.default().postNotificationName(
-            Notification.Name("app.meimemo.MeiMemo.appIconChanged"), object: nil, deliverImmediately: true)
-    }
-
-    @MainActor static var saved: AppIconStyle {
-        AppIconStyle(rawValue: UserDefaults.standard.string(forKey: SettingsKey.appIcon) ?? "") ?? .automatic
-    }
-
-    @MainActor static func applySaved() { saved.apply() }
-
-    /// The icon MeiMemo shows in its own windows (About, lock screen). With Automatic it matches
-    /// MeiMemo's appearance: the icon macOS hands to the app itself is always the light one.
-    @MainActor static var shown: NSImage {
-        let dark = switch saved {
-        case .automatic: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        case .light: false
-        case .dark: true
-        }
-        return NSImage(named: dark ? "AppIconDark" : "AppIconLight") ?? NSApp.applicationIconImage
-    }
+/// MeiMemo's icon as macOS draws it. The app icon (AppIcon.icon, an Icon Composer document) has a
+/// light and a dark version, and macOS shows it in the "Icon & widget style" chosen in System
+/// Settings > Appearance (Default, Dark, Clear or Tinted) everywhere: Finder, the Dock, the app
+/// switcher. Before macOS 26 it is the light icon. MeiMemo never sets its own icon.
+enum AppIcon {
+    /// For MeiMemo's own windows (About, updates, lock screen), in the same style as the Dock.
+    @MainActor static var image: NSImage { NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath) }
 }
 
 enum SettingsKey {
-    static let appIcon = "appIcon"
     static let appearance = "appearance"
     static let fontName = "editorFontName"
     static let fontSize = "editorFontSize"
@@ -140,7 +106,6 @@ extension View {
 
 struct GeneralSettings: View {
     @AppStorage(SettingsKey.appearance) private var appearance = AppAppearance.system
-    @AppStorage(SettingsKey.appIcon) private var appIcon = AppIconStyle.automatic
     @AppStorage(Updater.automaticKey) private var checkForUpdates = true
     @AppStorage(SettingsKey.fontName) private var fontName = EditorFont.defaultName
     @AppStorage(SettingsKey.fontSize) private var fontSize = EditorFont.defaultSize
@@ -153,12 +118,6 @@ struct GeneralSettings: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: appearance) { _, new in new.apply() }
-
-            Picker("App icon:", selection: $appIcon) {
-                ForEach(AppIconStyle.allCases) { Text($0.name).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: appIcon) { _, new in new.apply() }
 
             LabeledContent("Updates:") {
                 HStack {

@@ -28,7 +28,7 @@ enum AboutPanel {
     static func show() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         // An empty build version hides the "(…)" after the version.
-        NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: AppIconStyle.shown,
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: AppIcon.image,
                                                      .applicationVersion: version, .version: "",
                                                      .credits: credits()])
         NSApp.activate(ignoringOtherApps: true)

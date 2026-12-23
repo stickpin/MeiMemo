@@ -298,7 +298,7 @@ struct UpdateView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(nsImage: AppIconStyle.shown).resizable().frame(width: 64, height: 64)
+            Image(nsImage: AppIcon.image).resizable().frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 10) {
                 content
                 HStack {

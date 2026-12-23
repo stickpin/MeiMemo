@@ -128,7 +128,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         let raw = UserDefaults.standard.string(forKey: SettingsKey.appearance) ?? AppAppearance.system.rawValue
         (AppAppearance(rawValue: raw) ?? .system).apply()
-        AppIconStyle.applySaved()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
