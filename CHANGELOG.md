@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.7
 
 - **The app icon follows macOS's Icon & widget style** (System Settings → Appearance: Default, Dark, Clear or Tinted), in the Dock, Finder, the app switcher and MeiMemo's own About, update and lock windows. The App icon setting and the Dock plug-in from 1.0.6 are gone; macOS before 26 shows the light icon. The icon is now built like MeiRadio's, so Clear shows a white symbol on glass and Tinted a white symbol on the tint colour, as in the other Mei apps.
 
