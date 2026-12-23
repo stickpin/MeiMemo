@@ -2,8 +2,8 @@
 // Usage, from the repo root: swift Design/make-icon.swift
 //
 // Writes:
-// - App/Resources/AppIcon.icon: an Icon Composer document with a light and a dark background and
-//   the symbol as its own layer on top. macOS draws it in the "Icon & widget style" of System
+// - App/Resources/AppIcon.icon: an Icon Composer document like MeiRadio's: a light and a dark
+//   gradient as the document's fill and the symbol as a vector layer (notes.svg). macOS draws it in the "Icon & widget style" of System
 //   Settings > Appearance (Default, Dark, Clear or Tinted) in Finder, the Dock and everywhere
 //   else; the build compiles it with actool, which also makes AppIcon.icns (light) for older macOS.
 // - Design/icon-light.png and icon-dark.png: 256 px copies for the README.
@@ -73,23 +73,74 @@ func gradient(_ top: UInt32, _ bottom: UInt32) -> NSGradient {
     NSGradient(colors: [srgb(top), srgb(bottom)], atLocations: [0, 1], colorSpace: .sRGB)!
 }
 
-// Icon Composer layers (MeiSound's backgrounds, top → bottom).
-try png(1024, to: assets.appendingPathComponent("bg-light.png")) { gradient(0xFBFBFC, 0xE4E4E9).draw(in: full, angle: -90) }
-try png(1024, to: assets.appendingPathComponent("bg-dark.png")) { gradient(0x383942, 0x1B1B21).draw(in: full, angle: -90) }
-try png(1024, to: assets.appendingPathComponent("symbol.png")) { drawSymbol(in: full) }
+// Icon Composer document, built like MeiRadio's: the tile is the document's own fill (a light and a
+// dark gradient), and the symbol is a vector layer with its gradient. macOS can then draw every
+// Icon & widget style itself: Clear makes the tile glass, Tinted colours the tile and shows the
+// symbol in white.
+for old in ["bg-light.png", "bg-dark.png", "symbol.png"] { try? FileManager.default.removeItem(at: assets.appendingPathComponent(old)) }
+
+/// The symbol as SVG path data in the 1024 tile, y down, the same size and place as drawSymbol.
+func symbolSVG() -> String {
+    let shape = notes()
+    let b = shape.boundingBoxOfPath, s = full.height * 0.67 / b.height
+    var t = CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: full.midX - b.midX * s, ty: full.midY - b.midY * s)
+    let path = shape.copy(using: &t)!
+    var d = ""
+    func n(_ v: CGFloat) -> String { String(format: "%.2f", v) }
+    path.applyWithBlock { element in
+        let p = element.pointee.points
+        switch element.pointee.type {
+        case .moveToPoint: d += "M\(n(p[0].x)) \(n(p[0].y))"
+        case .addLineToPoint: d += "L\(n(p[0].x)) \(n(p[0].y))"
+        case .addQuadCurveToPoint: d += "Q\(n(p[0].x)) \(n(p[0].y)) \(n(p[1].x)) \(n(p[1].y))"
+        case .addCurveToPoint: d += "C\(n(p[0].x)) \(n(p[0].y)) \(n(p[1].x)) \(n(p[1].y)) \(n(p[2].x)) \(n(p[2].y))"
+        case .closeSubpath: d += "Z"
+        @unknown default: break
+        }
+    }
+    let box = path.boundingBoxOfPath
+    return """
+    <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="\(n(box.minX - 8))" y1="0" x2="\(n(box.maxX + 8))" y2="0"><stop offset="0" stop-color="#5794F7"/><stop offset="0.5" stop-color="#AF75B0"/><stop offset="1" stop-color="#F9585F"/></linearGradient></defs>
+    <path fill="url(#g)" fill-rule="nonzero" d="\(d)"/>
+    </svg>
+
+    """
+}
+try symbolSVG().write(to: assets.appendingPathComponent("notes.svg"), atomically: true, encoding: .utf8)
+
+/// A top → bottom gradient fill for icon.json.
+func fill(_ top: UInt32, _ bottom: UInt32, appearance: String?) -> String {
+    func c(_ h: UInt32) -> String {
+        String(format: "srgb:%.5f,%.5f,%.5f,1.00000", Double((h >> 16) & 0xFF) / 255, Double((h >> 8) & 0xFF) / 255, Double(h & 0xFF) / 255)
+    }
+    return """
+        {\(appearance.map { " \"appearance\" : \"\($0)\"," } ?? "")
+          "value" : {
+            "linear-gradient" : [ "\(c(top))", "\(c(bottom))" ],
+            "orientation" : { "start" : { "x" : 0.5, "y" : 0 }, "stop" : { "x" : 0.5, "y" : 1 } }
+          }
+        }
+    """
+}
+// MeiRadio's tile colours (the same as MeiSound's as macOS shows them).
 let json = """
 {
+  "fill-specializations" : [
+\(fill(0xFBFBFC, 0xE4E4E9, appearance: nil)),
+\(fill(0x2B2B33, 0x141418, appearance: "dark"))
+  ],
   "groups" : [
     {
       "layers" : [
-        { "glass" : false, "image-name" : "symbol.png", "name" : "symbol" },
         {
           "glass" : false,
-          "image-name-specializations" : [
-            { "value" : "bg-light.png" },
-            { "appearance" : "dark", "value" : "bg-dark.png" }
-          ],
-          "name" : "background"
+          "image-name" : "notes.svg",
+          "name" : "notes",
+          "fill-specializations" : [
+            { "value" : "automatic" },
+            { "appearance" : "tinted", "value" : { "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" } }
+          ]
         }
       ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },

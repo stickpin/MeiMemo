@@ -88,8 +88,8 @@ they have a password).
 ### App icon
 
 `swift Design/make-icon.swift` (from the repo root) draws the icon the same way as MeiSound's: an
-Icon Composer document, `App/Resources/AppIcon.icon`, with a light and a dark background and the
-stack-of-notes symbol on top, in the blue → red gradient of the other Mei apps. Xcode compiles it
+Icon Composer document, `App/Resources/AppIcon.icon`, built like MeiRadio's: a light and a dark
+gradient as the document's fill and the stack-of-notes symbol as a vector layer (`notes.svg`), in the blue → red gradient of the other Mei apps. Xcode compiles it
 (with a light `.icns` for macOS before 26). macOS draws it in the Icon & widget style chosen in System Settings → Appearance (Default, Dark,
 Clear or Tinted); the symbol is its own layer, so Clear and Tinted recolour it. MeiMemo never sets
 its own icon; its About, update and lock windows show the icon as macOS draws it. The script also
